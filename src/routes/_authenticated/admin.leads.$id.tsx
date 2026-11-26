@@ -1,4 +1,4 @@
-import { setLeadStatus, readAll } from "@/lib/admin-data";
+import { setLeadStatus, readAll, leadSourceLabel } from "@/lib/admin-data";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -183,7 +183,8 @@ function LeadDetail() {
             <div className="mb-3 flex items-center gap-3">
               <StatusBadge status={lead.status} />
               <span className="text-sm text-muted-foreground">
-                {lead.priority} · {lead.source} · {new Date(lead.created_at).toLocaleString()}
+                {lead.priority} · {leadSourceLabel(lead.source)} ·{" "}
+                {new Date(lead.created_at).toLocaleString()}
               </span>
             </div>
             <h2 className="font-display text-2xl">{lead.subject ?? "No subject"}</h2>

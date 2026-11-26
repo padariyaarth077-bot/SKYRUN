@@ -7,7 +7,13 @@ const { from, rpc, range, single, update } = vi.hoisted(() => ({
   update: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, rpc } }));
-import { fetchLeads, readAll, setLeadStatus, matchesLeadStatus } from "@/lib/admin-data";
+import {
+  fetchLeads,
+  readAll,
+  setLeadStatus,
+  matchesLeadStatus,
+  leadSourceLabel,
+} from "@/lib/admin-data";
 beforeEach(() => {
   vi.resetAllMocks();
   const chain = {
@@ -54,6 +60,11 @@ it("treats NEW and REVIEWING as Needs Review only", () => {
   expect(matchesLeadStatus("NEW", "NEEDS_REVIEW")).toBe(true);
   expect(matchesLeadStatus("REVIEWING", "NEEDS_REVIEW")).toBe(true);
   expect(matchesLeadStatus("GENUINE", "NEEDS_REVIEW")).toBe(false);
+});
+
+it("labels ride enquiries as Website while preserving the database source value", () => {
+  expect(leadSourceLabel("RIDE_ENQUIRY")).toBe("Website");
+  expect(leadSourceLabel("CONTACT_FORM")).toBe("CONTACT_FORM");
 });
 it("uses one atomic RPC and never trusts the caller-supplied actor", async () => {
   await setLeadStatus("lead", "SPAM", "forged-actor", "Duplicate");

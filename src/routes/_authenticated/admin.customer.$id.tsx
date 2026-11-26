@@ -2,7 +2,7 @@ import { CatalogueShare } from "@/components/catalogue-share";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { readAll } from "@/lib/admin-data";
+import { leadSourceLabel, readAll } from "@/lib/admin-data";
 import { AdminShell, Panel, StatusBadge, timeAgo } from "@/components/admin-shell";
 import { CustomerContactEditor } from "@/components/operations-editor";
 import { possibleDuplicates } from "@/lib/phase5";
@@ -255,7 +255,7 @@ function CustomerDetail() {
                   >
                     {l.lead_number}
                   </Link>{" "}
-                  · {l.source} · <StatusBadge status={l.status} />
+                  · {leadSourceLabel(l.source)} · <StatusBadge status={l.status} />
                   <p>{l.subject}</p>
                   <span>{timeAgo(l.created_at)}</span>
                 </li>

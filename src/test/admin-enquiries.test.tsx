@@ -215,7 +215,7 @@ it("shows the ride enquiry in the NEW review list and excludes other statuses", 
   render(<List />);
   expect(await screen.findByText("SR-TEST")).toBeInTheDocument();
   expect(screen.queryByText("SR-GENUINE")).toBeNull();
-  expect(screen.getAllByText("RIDE_ENQUIRY").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Website").length).toBeGreaterThan(0);
 });
 it("shows a safe list error and can retry instead of claiming there are no leads", async () => {
   fetchLeads

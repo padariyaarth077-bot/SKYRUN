@@ -2,9 +2,14 @@ import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import { BookingForm } from "@/components/skyrun-site";
 
-const { submit, submitRegular } = vi.hoisted(() => ({ submit: vi.fn(), submitRegular: vi.fn() }));
+const { submit, submitRegular, trackLead } = vi.hoisted(() => ({
+  submit: vi.fn(),
+  submitRegular: vi.fn(),
+  trackLead: vi.fn(),
+}));
 vi.mock("@/lib/leads.functions", () => ({ submitRideEnquiry: submit }));
 vi.mock("@/lib/regular-booking.functions", () => ({ submitRegularRide: submitRegular }));
+vi.mock("@/lib/meta-pixel", () => ({ trackLead }));
 vi.mock("@/components/chat-widget", () => ({ ChatWidget: () => null }));
 afterEach(() => {
   cleanup();
@@ -54,12 +59,15 @@ it("preserves values and key after failure, prevents concurrent calls, and reset
   });
   fail(new Error("private database detail"));
   await screen.findByText(/couldn’t save your request/i);
+  expect(trackLead).not.toHaveBeenCalled();
   expect(screen.queryByText(/private database/)).toBeNull();
   expect(screen.getByLabelText("Full name")).toHaveValue("Ava");
   submit.mockResolvedValue({ ok: true, reference: "SKY-ENQ-000124" });
   fireEvent.submit(form);
   await screen.findByRole("heading", { name: "Your Ride Request Has Been Received" });
   expect(screen.getByRole("status")).toHaveTextContent("SKY-ENQ-000124");
+  expect(trackLead).toHaveBeenCalledTimes(1);
+  expect(trackLead).toHaveBeenCalledWith("SKY-ENQ-000124");
   expect(submit.mock.calls[1]?.[0].data.submissionKey).toBe(first.submissionKey);
   fireEvent.click(screen.getByRole("button", { name: "Book Another Ride" }));
   expect(screen.getByLabelText("Full name")).toHaveValue("");

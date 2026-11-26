@@ -8,6 +8,7 @@ import {
   setLeadStatus,
   matchesLeadStatus,
   LEAD_SOURCES,
+  leadSourceLabel,
   ALL_LEAD_STATUSES,
   type Lead,
 } from "@/lib/admin-data";
@@ -142,7 +143,9 @@ function LeadsPage() {
           >
             <option value="">All sources</option>
             {LEAD_SOURCES.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {leadSourceLabel(s)}
+              </option>
             ))}
           </select>
         </label>
@@ -286,7 +289,9 @@ function LeadsPage() {
                       </div>
                     </td>
                     <td className="max-w-56 truncate px-3 py-2.5">{l.subject ?? "—"}</td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{l.source}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground">
+                      {leadSourceLabel(l.source)}
+                    </td>
                     <td className="px-3 py-2.5">
                       <span
                         className={`text-xs font-semibold ${l.priority === "HIGH" || l.priority === "URGENT" ? "text-destructive" : "text-muted-foreground"}`}

@@ -36,6 +36,10 @@ export const LEAD_SOURCES = [
   "ADMIN",
   "PARTNER",
 ] as const;
+export function leadSourceLabel(source: string) {
+  return source === "RIDE_ENQUIRY" ? "Website" : source;
+}
+
 export const ALL_LEAD_STATUSES: LeadStatus[] = [
   "NEW",
   "REVIEWING",

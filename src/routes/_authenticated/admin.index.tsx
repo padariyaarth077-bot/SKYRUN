@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminShell, Panel, StatusBadge, LEAD_STATUSES, timeAgo } from "@/components/admin-shell";
-import { fetchLeads, setLeadStatus, type Lead } from "@/lib/admin-data";
+import { fetchLeads, setLeadStatus, leadSourceLabel, type Lead } from "@/lib/admin-data";
 import type { Database } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
@@ -271,7 +271,8 @@ function Dashboard() {
                       <span className="font-normal text-muted-foreground">· {l.lead_number}</span>
                     </Link>
                     <div className="truncate text-xs text-muted-foreground">
-                      {l.subject ?? "No subject"} · {l.source} · {timeAgo(l.created_at)}
+                      {l.subject ?? "No subject"} · {leadSourceLabel(l.source)} ·{" "}
+                      {timeAgo(l.created_at)}
                     </div>
                   </div>
                   <StatusBadge status={l.status} />
@@ -371,7 +372,9 @@ function Dashboard() {
                         </Link>
                       </td>
                       <td className="px-4 py-2.5">{l.customers?.full_name ?? "—"}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{l.source}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground">
+                        {leadSourceLabel(l.source)}
+                      </td>
                       <td className="px-4 py-2.5">
                         <StatusBadge status={l.status} />
                       </td>
