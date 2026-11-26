@@ -19,11 +19,11 @@ const data = {
   submissionKey: "8d78657a-ff8c-4bb1-92a3-82c9e3d4c56b",
   name: "Ava",
   email: "AVA@example.com",
-  phone: "12345",
+  phone: "+13125550100",
   service: "Airport transfer",
   pickupLocation: "Airport",
   dropoffLocation: "Hotel",
-  travelDate: "2026-11-06",
+  travelDate: "2099-11-06",
   pickupTime: "14:30",
   passengerCount: 2,
 };

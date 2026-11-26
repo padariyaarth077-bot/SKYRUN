@@ -39,11 +39,7 @@ export function InnerPage({
       <main id="main-content">
         <section className="relative overflow-hidden section-dark inner-hero">
           {image && (
-            <img
-              src={image}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+            <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" />
           )}
           <div className="page-width relative py-24 md:py-32">
             <p className="eyebrow eyebrow-gold">{eyebrow}</p>
@@ -101,8 +97,8 @@ export function InnerPage({
         )}
 
         {showForm && (
-          <section className="page-width py-16 max-w-3xl">
-            <div className="section-dark p-6 md:p-10">
+          <section className="booking-form-section page-width py-16">
+            <div className="booking-form-card">
               <BookingForm initialVehicle={initialVehicle ?? ""} key={initialVehicle} />
             </div>
           </section>

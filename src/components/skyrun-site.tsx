@@ -1,13 +1,25 @@
-import { EnquiryConfirmation } from "@/components/enquiry-confirmation";
 import { HeroCarousel } from "@/components/hero-carousel";
 import { ChatWidget } from "@/components/chat-widget";
 import { submitRideEnquiry } from "@/lib/leads.functions";
 import { submitRegularRide } from "@/lib/regular-booking.functions";
 import { regularCode, regularRideSchema } from "@/lib/regular-booking.shared";
-import { rideEnquirySchema } from "@/lib/ride-enquiry.shared";
+import { chicagoToday, rideEnquirySchema } from "@/lib/ride-enquiry.shared";
 import { useRef, useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Plane, BriefcaseBusiness, MapPin, Clock3 } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Plane,
+  BriefcaseBusiness,
+  MapPin,
+  Clock3,
+  Route,
+  CarFront,
+  UserRound,
+  NotebookPen,
+  Check,
+  CalendarDays,
+  Clock,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Brand, SiteHeader, SiteFooter } from "@/components/site-chrome";
 import { PublicFleet } from "@/components/public-fleet";
@@ -16,6 +28,8 @@ export { Brand };
 import { VEHICLE_MODELS } from "@/lib/vehicle-images";
 import { REGULAR_FLEET } from "@/lib/public-fleet";
 import { trackLead } from "@/lib/meta-pixel";
+import { AsYouType, parsePhoneNumber } from "libphonenumber-js/min";
+import { Link } from "@tanstack/react-router";
 export const faqs = [
   {
     question: "How do I request a Skyrun ride?",
@@ -57,7 +71,16 @@ export function BookingForm({
   initialVehicle?: string;
 }) {
   const [status, setStatus] = useState("");
-  const [reference, setReference] = useState("");
+  const [supportCode, setSupportCode] = useState("");
+  const [confirmation, setConfirmation] = useState<{
+    reference: string;
+    pickup: string;
+    dropoff: string;
+    date: string;
+    time: string;
+    passengers: string;
+    vehicle: string;
+  } | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState(initialVehicle);
   const [submitting, setSubmitting] = useState(false);
   const submissionKey = useRef<string | null>(null);
@@ -66,7 +89,8 @@ export function BookingForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    setReference("");
+    setStatus("");
+    setSupportCode("");
     const values = new FormData(form);
     if (inFlight.current) return;
     const key = submissionKey.current ?? crypto.randomUUID();
@@ -81,7 +105,11 @@ export function BookingForm({
         pickupLocation: String(values.get("pickup") ?? ""),
         dropoffLocation: String(values.get("dropoff") ?? ""),
         travelDate: String(values.get("date") ?? ""),
-        pickupTime: String(values.get("time") ?? ""),
+        pickupTime: toTwentyFourHourTime(
+          String(values.get("timeHour") ?? ""),
+          String(values.get("timeMinute") ?? ""),
+          String(values.get("timePeriod") ?? ""),
+        ),
         passengerCount: String(values.get("passengers") ?? ""),
         vehiclePreference: String(values.get("vehicle") ?? ""),
         notes: String(values.get("notes") ?? ""),
@@ -90,8 +118,18 @@ export function BookingForm({
     };
     const parsed = rideEnquirySchema.safeParse(payload.data);
     if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field =
+        issue?.path[0] === "pickupTime"
+          ? form.elements.namedItem("timeHour")
+          : issue?.path[0] === "phone"
+            ? form.elements.namedItem("phone")
+            : issue?.path[0] === "travelDate"
+              ? form.elements.namedItem("date")
+              : form.elements.namedItem(String(issue?.path[0] ?? ""));
+      if (field instanceof HTMLElement) field.focus();
       setStatus(
-        `Please check ${parsed.error.issues[0]?.path.join(" ")}: ${parsed.error.issues[0]?.message}`,
+        `${fieldLabel(String(issue?.path[0] ?? "details"))}: ${issue?.message ?? "Please review this field."}`,
       );
       return;
     }
@@ -105,7 +143,12 @@ export function BookingForm({
       const regular = regularRideSchema.safeParse({
         ...trip,
         categoryCode,
-        luggageDetails: String(values.get("luggage") ?? ""),
+        luggageDetails: [
+          String(values.get("luggageCount") ?? ""),
+          String(values.get("luggageDetails") ?? "").trim(),
+        ]
+          .filter(Boolean)
+          .join(" — "),
       });
       if (!regular.success) {
         inFlight.current = false;
@@ -121,19 +164,87 @@ export function BookingForm({
       .then((r) => {
         if (!r.ok || !r.reference) throw new Error("Missing confirmation");
         setStatus("");
-        setReference(r.reference);
+        setConfirmation({
+          reference: r.reference,
+          pickup: parsed.data.pickupLocation,
+          dropoff: parsed.data.dropoffLocation,
+          date: parsed.data.travelDate,
+          time: displayTime(parsed.data.pickupTime),
+          passengers: String(parsed.data.passengerCount),
+          vehicle: parsed.data.vehiclePreference || "No preference",
+        });
         trackLead(r.reference);
         submissionKey.current = null;
         form.reset();
         setSelectedVehicle(initialVehicle);
       })
-      .catch(() =>
-        setStatus("Something went wrong. Please check your details or call us directly."),
-      )
+      .catch(() => {
+        setSupportCode(key.slice(0, 8).toUpperCase());
+        setStatus(
+          "We couldn’t save your request. Your details are still here—please try again, or call the Skyrun team for help.",
+        );
+      })
       .finally(() => {
         inFlight.current = false;
         setSubmitting(false);
       });
+  }
+
+  if (confirmation) {
+    return (
+      <section className="booking-confirmation" role="status" aria-live="polite">
+        <div className="booking-success-mark" aria-hidden="true">
+          <svg viewBox="0 0 52 52" focusable="false">
+            <path d="m14 27 8 8 17-18" />
+          </svg>
+        </div>
+        <p className="booking-form-kicker">SKYRUN LIMO · REQUEST RECEIVED</p>
+        <h2>Your Ride Request Has Been Received</h2>
+        <p className="booking-confirmation-copy">
+          Thank you for choosing Skyrun Limo. Our team will review your request and contact you with
+          the next steps.
+        </p>
+        <div className="booking-confirmation-summary">
+          <p>
+            <strong>Enquiry reference</strong>
+            <span>{confirmation.reference}</span>
+          </p>
+          <p>
+            <strong>Pickup</strong>
+            <span>{confirmation.pickup}</span>
+          </p>
+          <p>
+            <strong>Drop-off</strong>
+            <span>{confirmation.dropoff}</span>
+          </p>
+          <p>
+            <strong>Date &amp; time</strong>
+            <span>
+              {confirmation.date} · {confirmation.time} Chicago time
+            </span>
+          </p>
+          <p>
+            <strong>Party &amp; vehicle</strong>
+            <span>
+              {confirmation.passengers} passengers · {confirmation.vehicle}
+            </span>
+          </p>
+        </div>
+        <p className="booking-confirmation-note">
+          Your ride is not confirmed until the Skyrun team confirms availability and arrangements.
+        </p>
+        <div className="booking-confirmation-actions">
+          <Button asChild className="button-gold">
+            <a href="/">
+              Back to Home <ArrowRight aria-hidden="true" />
+            </a>
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setConfirmation(null)}>
+            Book Another Ride
+          </Button>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -149,115 +260,264 @@ export function BookingForm({
         aria-hidden="true"
         className="hidden"
       />
-      <div className="form-grid">
-        <label className="form-span-two">
-          <span>Pickup location</span>
-          <input name="pickup" placeholder="Address, airport, or landmark" required />
-        </label>
-        <label className="form-span-two">
-          <span>Drop-off location</span>
-          <input name="dropoff" placeholder="Address, airport, or landmark" required />
-        </label>
-        <label>
-          <span>Date</span>
-          <input name="date" type="date" required />
-        </label>
-        <label>
-          <span>Pickup time</span>
-          <input name="time" type="time" required />
-        </label>
+      <header className="booking-form-heading">
+        <p className="booking-form-kicker">YOUR JOURNEY DETAILS</p>
+        <h2>Tell us what you have in mind.</h2>
+        <p>
+          Share the essentials. Our Chicago team will review your request and follow up to confirm
+          availability and next steps.
+        </p>
+      </header>
 
-        <label>
-          <span>Full name</span>
-          <input name="name" autoComplete="name" placeholder="Your name" required />
-        </label>
-        <label>
-          <span>Phone</span>
-          <input
-            name="phone"
-            autoComplete="tel"
-            type="tel"
-            placeholder="Best number to reach you"
-            required
-          />
-        </label>
-        <label>
-          <span>Email</span>
-          <input
-            name="email"
-            autoComplete="email"
-            type="email"
-            placeholder="you@example.com"
-            required
-          />
-        </label>
-        <label>
-          <span>Service</span>
-          <select name="service" defaultValue="" required>
-            <option value="" disabled>
-              Select a service
-            </option>
-            <option>Airport transfer</option>
-            <option>Corporate transportation</option>
-            <option>Hourly chauffeur</option>
-            <option>Point-to-point</option>
-            <option>Special occasion</option>
-            <option>Event transportation</option>
-            <option>Other</option>
-          </select>
-        </label>
-        <label>
-          <span>Passengers</span>
-          <input
-            name="passengers"
-            type="number"
-            min="1"
-            max="99"
-            placeholder="Number of passengers"
-            required
-          />
-        </label>
-        <label>
-          <span>Vehicle preference</span>
-          <select
-            name="vehicle"
-            defaultValue={initialVehicle}
-            onChange={(event) => setSelectedVehicle(event.target.value)}
-          >
-            <option value="">No preference</option>
-            <optgroup label="Regular Fleet — category request">
-              {REGULAR_FLEET.map((entry) => (
-                <option key={entry.name}>{entry.name}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Special Fleet — availability and approval required">
-              {VEHICLE_MODELS.map((model) => (
-                <option key={model.name}>{model.name}</option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
-        {regularCode(selectedVehicle) && (
+      <section className="booking-form-group" aria-labelledby="booking-journey-heading">
+        <h3 id="booking-journey-heading">
+          <span>01</span>
+          <Route aria-hidden="true" /> Your journey
+        </h3>
+        <div className="form-grid">
           <label className="form-span-two">
-            <span>Luggage details</span>
+            <span>Pickup location</span>
             <input
-              name="luggage"
+              name="pickup"
+              autoComplete="street-address"
+              list="skyrun-locations"
+              placeholder="Address, airport, hotel, or landmark"
               required
-              maxLength={500}
-              placeholder="Describe bags, or enter no luggage"
+              maxLength={300}
+            />
+          </label>
+          <label className="form-span-two">
+            <span>Drop-off location</span>
+            <input
+              name="dropoff"
+              list="skyrun-locations"
+              placeholder="Address, airport, hotel, or landmark"
+              required
+              maxLength={300}
+            />
+          </label>
+          <datalist className="hidden" id="skyrun-locations">
+            <option value="O’Hare International Airport (ORD)" />
+            <option value="Chicago Midway International Airport (MDW)" />
+            <option value="Chicago, IL" />
+            <option value="Schaumburg, IL" />
+            <option value="Naperville, IL" />
+            <option value="Evanston, IL" />
+            <option value="Arlington Heights, IL" />
+          </datalist>
+          <label>
+            <span>Pickup date · Chicago</span>
+            <input name="date" type="date" min={chicagoToday()} required />
+          </label>
+          <div className="booking-time-field" role="group" aria-labelledby="booking-time-label">
+            <span id="booking-time-label">Pickup time · Chicago</span>
+            <div className="booking-time-selects">
+              <label className="sr-only" htmlFor="booking-time-hour">
+                Hour
+              </label>
+              <select id="booking-time-hour" name="timeHour" defaultValue="" required>
+                <option value="" disabled>
+                  Hour
+                </option>
+                {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
+                  <option key={hour}>{hour}</option>
+                ))}
+              </select>
+              <span aria-hidden="true">:</span>
+              <label className="sr-only" htmlFor="booking-time-minute">
+                Minute
+              </label>
+              <select id="booking-time-minute" name="timeMinute" defaultValue="" required>
+                <option value="" disabled>
+                  Min
+                </option>
+                {Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, "0")).map(
+                  (minute) => (
+                    <option key={minute}>{minute}</option>
+                  ),
+                )}
+              </select>
+              <label className="sr-only" htmlFor="booking-time-period">
+                AM or PM
+              </label>
+              <select id="booking-time-period" name="timePeriod" defaultValue="" required>
+                <option value="" disabled>
+                  AM/PM
+                </option>
+                <option>AM</option>
+                <option>PM</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <p className="booking-form-helper">
+          <Clock aria-hidden="true" /> All pickup times are interpreted as Chicago local time.
+        </p>
+      </section>
+
+      <section className="booking-form-group" aria-labelledby="booking-service-heading">
+        <h3 id="booking-service-heading">
+          <span>02</span>
+          <CarFront aria-hidden="true" /> Service &amp; vehicle
+        </h3>
+        <div className="form-grid">
+          <label>
+            <span>Service type</span>
+            <select name="service" defaultValue="" required>
+              <option value="" disabled>
+                Select a service
+              </option>
+              <option>Airport transfer</option>
+              <option>Corporate transportation</option>
+              <option>Hourly chauffeur</option>
+              <option>Point-to-point</option>
+              <option>Special occasion</option>
+              <option>Event transportation</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>
+            <span>Vehicle preference</span>
+            <select
+              name="vehicle"
+              defaultValue={initialVehicle}
+              onChange={(event) => setSelectedVehicle(event.target.value)}
+            >
+              <option value="">No preference</option>
+              <optgroup label="Regular Fleet — category request">
+                {REGULAR_FLEET.map((entry) => (
+                  <option key={entry.name}>{entry.name}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Special Fleet — availability and approval required">
+                {VEHICLE_MODELS.map((model) => (
+                  <option key={model.name}>{model.name}</option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+          <label>
+            <span>Passengers</span>
+            <input
+              name="passengers"
+              type="number"
+              min="1"
+              max="99"
+              step="1"
+              inputMode="numeric"
+              placeholder="Number of passengers"
+              required
+            />
+          </label>
+          {regularCode(selectedVehicle) && (
+            <>
+              <label>
+                <span>Luggage quantity</span>
+                <select name="luggageCount" defaultValue="" required>
+                  <option value="" disabled>
+                    Select quantity
+                  </option>
+                  <option>No luggage</option>
+                  <option>1–2 bags</option>
+                  <option>3–4 bags</option>
+                  <option>5 or more bags</option>
+                </select>
+              </label>
+              <label className="form-span-two">
+                <span>
+                  Luggage notes <small className="booking-optional">Optional</small>
+                </span>
+                <input
+                  name="luggageDetails"
+                  maxLength={450}
+                  placeholder="Bag size, mobility equipment, or other details"
+                />
+              </label>
+              <p className="form-span-two booking-form-helper">
+                Regular ride requests are reviewed by the Skyrun team. Price and vehicle
+                availability require approval; no payment is requested here.
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="booking-form-group" aria-labelledby="booking-contact-heading">
+        <h3 id="booking-contact-heading">
+          <span>03</span>
+          <UserRound aria-hidden="true" /> Contact details
+        </h3>
+        <div className="form-grid">
+          <label>
+            <span>Full name</span>
+            <input
+              name="name"
+              autoComplete="name"
+              placeholder="Your name"
+              required
+              maxLength={120}
+            />
+          </label>
+          <label>
+            <span>Phone number</span>
+            <input
+              name="phone"
+              autoComplete="tel"
+              type="tel"
+              inputMode="tel"
+              placeholder="US number or + country code"
+              required
+              maxLength={40}
+              onBlur={(event) => {
+                const value = event.currentTarget.value.trim();
+                if (!value) return;
+                try {
+                  const parsedPhone = parsePhoneNumber(value, "US");
+                  event.currentTarget.value =
+                    parsedPhone.country === "US"
+                      ? parsedPhone.formatNational()
+                      : new AsYouType().input(value);
+                } catch {
+                  /* Keep the customer's input so they can correct it. */
+                }
+              }}
             />
             <small>
-              Regular ride request · awaiting admin review. Final amount and category availability
-              require approval. Payment is not requested during booking. Times are Chicago local
-              time.
+              US numbers are formatted as you leave the field. International numbers may start with
+              + and a country code.
             </small>
           </label>
-        )}
-        <label className="form-span-two">
-          <span>Additional notes</span>
-          <textarea name="notes" rows={3} placeholder="Luggage, stops, or other details" />
+          <label>
+            <span>Email address</span>
+            <input
+              name="email"
+              autoComplete="email"
+              type="email"
+              placeholder="you@example.com"
+              required
+              maxLength={200}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="booking-form-group" aria-labelledby="booking-notes-heading">
+        <h3 id="booking-notes-heading">
+          <span>04</span>
+          <NotebookPen aria-hidden="true" /> Additional requests
+        </h3>
+        <label className="booking-notes-field">
+          <span>
+            Notes <small className="booking-optional">Optional · up to 2,000 characters</small>
+          </span>
+          <textarea
+            name="notes"
+            rows={4}
+            maxLength={2000}
+            placeholder="Stops, luggage, flight details, accessibility needs, or anything else we should know."
+          />
         </label>
-      </div>
+      </section>
       <div className="form-submit-row">
         <Button className="button-gold" type="submit" disabled={submitting}>
           {submitting ? "Sending request…" : "Send ride request"} <ArrowRight aria-hidden="true" />
@@ -270,7 +530,7 @@ export function BookingForm({
               submissionKey.current = null;
               setSelectedVehicle(initialVehicle);
               setStatus("");
-              setReference("");
+              setSupportCode("");
             }}
           >
             Start a new enquiry
@@ -280,13 +540,41 @@ export function BookingForm({
           Sent securely to the Skyrun team. Availability and ride details are confirmed directly.
         </p>
       </div>
-      {reference && <EnquiryConfirmation reference={reference} />}
       {status && (
-        <p className="form-status" role="status">
+        <p className="form-status" role="alert" aria-live="assertive">
           {status}
+          {supportCode && (
+            <span className="booking-support-code"> Support code: {supportCode}</span>
+          )}
         </p>
       )}
     </form>
+  );
+}
+
+function toTwentyFourHourTime(hour: string, minute: string, period: string) {
+  if (!hour || !minute || !period) return "";
+  const numericHour = (Number(hour) % 12) + (period === "PM" ? 12 : 0);
+  return `${String(numericHour).padStart(2, "0")}:${minute}`;
+}
+
+function displayTime(time: string) {
+  const hour = Number(time.slice(0, 2));
+  const minute = Number(time.slice(3, 5));
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+function fieldLabel(field: string) {
+  return (
+    (
+      {
+        pickupLocation: "Pickup location",
+        dropoffLocation: "Drop-off location",
+        travelDate: "Pickup date",
+        pickupTime: "Pickup time",
+        phone: "Phone number",
+      } as Record<string, string>
+    )[field] ?? "Request details"
   );
 }
 

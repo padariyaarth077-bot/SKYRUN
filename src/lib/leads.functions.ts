@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { rideEnquirySchema, rideEnquirySubject } from "@/lib/ride-enquiry.shared";
+import { logSubmissionFailure } from "@/lib/submission-diagnostics.server";
 
 const schema = z.object({
   source: z.enum(["CONTACT_FORM", "CHATBOT"]),
@@ -41,26 +42,36 @@ export const submitRideEnquiry = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     // Honeypot submissions receive a neutral response without touching the database.
     if (data.website) return { ok: true, reference: "" };
-    const { enforcePublicBudget } = await import("@/lib/public-budget.server");
-    await enforcePublicBudget("ride");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: result, error } = await supabaseAdmin.rpc("create_ride_enquiry", {
-      _business_unit_id: SKYRUN_LIMO_BUSINESS_UNIT_ID,
-      _submission_key: data.submissionKey,
-      _name: data.name,
-      _email: data.email.toLowerCase(),
-      _phone: data.phone,
-      _subject: rideEnquirySubject(data),
-      _service: data.service,
-      _pickup_location: data.pickupLocation,
-      _dropoff_location: data.dropoffLocation,
-      _travel_date: data.travelDate,
-      _pickup_time: data.pickupTime,
-      _passenger_count: data.passengerCount,
-      _vehicle_preference: data.vehiclePreference ?? "",
-      _notes: data.notes ?? "",
-    });
-    const response = z.object({ reference: z.string().min(1) }).safeParse(result);
-    if (error || !response.success) throw new Error("Could not save your ride request");
-    return { ok: true, reference: response.data.reference };
+    try {
+      const { enforcePublicBudget } = await import("@/lib/public-budget.server");
+      await enforcePublicBudget("ride");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: result, error } = await supabaseAdmin.rpc("create_ride_enquiry", {
+        _business_unit_id: SKYRUN_LIMO_BUSINESS_UNIT_ID,
+        _submission_key: data.submissionKey,
+        _name: data.name,
+        _email: data.email.toLowerCase(),
+        _phone: data.phone,
+        _subject: rideEnquirySubject(data),
+        _service: data.service,
+        _pickup_location: data.pickupLocation,
+        _dropoff_location: data.dropoffLocation,
+        _travel_date: data.travelDate,
+        _pickup_time: data.pickupTime,
+        _passenger_count: data.passengerCount,
+        _vehicle_preference: data.vehiclePreference ?? "",
+        _notes: data.notes ?? "",
+      });
+      const response = z.object({ reference: z.string().min(1) }).safeParse(result);
+      if (error || !response.success) {
+        logSubmissionFailure("ride_enquiry", data.submissionKey, error ?? { code: "MALFORMED" });
+        throw new Error("Could not save your ride request");
+      }
+      return { ok: true, reference: response.data.reference };
+    } catch (error) {
+      if (!(error instanceof Error && error.message === "Could not save your ride request")) {
+        logSubmissionFailure("ride_enquiry", data.submissionKey, error);
+      }
+      throw error;
+    }
   });

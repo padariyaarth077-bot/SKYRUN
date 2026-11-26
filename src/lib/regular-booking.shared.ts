@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { rideEnquirySchema } from "@/lib/ride-enquiry.shared";
+import { rideEnquiryFields, validateRideRouteAndTime } from "@/lib/ride-enquiry.shared";
 
 export const regularCategoryCodes = {
   "Regular Sedan": "regular-sedan",
@@ -12,13 +12,14 @@ export function regularCode(name: string) {
     ? regularCategoryCodes[name as keyof typeof regularCategoryCodes]
     : undefined;
 }
-export const regularRideSchema = rideEnquirySchema
+export const regularRideSchema = rideEnquiryFields
   .omit({ vehiclePreference: true })
   .extend({
     categoryCode: z.enum(["regular-sedan", "luxury-sedan", "regular-suv", "luxury-suv"]),
     luggageDetails: z.string().trim().min(1).max(500),
   })
-  .strict();
+  .strict()
+  .superRefine(validateRideRouteAndTime);
 
 export const regularReviewSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reject"), reason: z.string().trim().min(5).max(1000) }).strict(),

@@ -5,7 +5,7 @@ const trip = {
   submissionKey: "11111111-1111-4111-8111-111111111111",
   name: "Test",
   email: "test@example.test",
-  phone: "12345678",
+  phone: "+13125550100",
   service: "Airport transfer",
   pickupLocation: "ORD",
   dropoffLocation: "Chicago",

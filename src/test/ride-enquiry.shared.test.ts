@@ -35,7 +35,11 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { rideEnquirySchema, rideEnquirySubject } from "@/lib/ride-enquiry.shared";
+import {
+  rideEnquirySchema,
+  rideEnquirySubject,
+  validFutureChicagoPickup,
+} from "@/lib/ride-enquiry.shared";
 
 // ── Supabase mock (for server-function tests) ─────────────────────────────────
 const { mockRpc, mockFrom } = vi.hoisted(() => ({
@@ -59,11 +63,11 @@ const validEnquiry = {
   submissionKey: VALID_KEY,
   name: "Ava Patel",
   email: "ava@example.com",
-  phone: "312-555-0100",
+  phone: "+13125550100",
   service: "Airport transfer" as const,
   pickupLocation: "O'Hare International Airport",
   dropoffLocation: "Chicago Loop",
-  travelDate: "2026-11-06",
+  travelDate: "2099-11-06",
   pickupTime: "14:30",
   passengerCount: "2", // string — the form sends a string, coerce.number() handles it
   vehiclePreference: "Luxury SUV",
@@ -220,14 +224,19 @@ describe("4 — invalid phone values", () => {
     expect(rideEnquirySchema.safeParse({ ...validEnquiry, phone: "" }).success).toBe(false);
   });
 
-  it("accepts a 5-character phone (minimum boundary)", () => {
-    expect(rideEnquirySchema.safeParse({ ...validEnquiry, phone: "12345" }).success).toBe(true);
+  it("accepts and normalizes a valid United States phone number", () => {
+    const parsed = rideEnquirySchema.parse({ ...validEnquiry, phone: "(312) 555-0100" });
+    expect(parsed.phone).toBe("+13125550100");
   });
 
-  it("accepts a 40-character phone (maximum boundary)", () => {
-    expect(rideEnquirySchema.safeParse({ ...validEnquiry, phone: "1".repeat(40) }).success).toBe(
-      true,
+  it("accepts a valid international phone number", () => {
+    expect(rideEnquirySchema.parse({ ...validEnquiry, phone: "+44 20 7946 0958" }).phone).toBe(
+      "+442079460958",
     );
+  });
+
+  it("rejects incomplete digit strings", () => {
+    expect(rideEnquirySchema.safeParse({ ...validEnquiry, phone: "12345" }).success).toBe(false);
   });
 });
 
@@ -301,11 +310,14 @@ describe("6 — travel date validation", () => {
     expect(rideEnquirySchema.safeParse({ ...validEnquiry, travelDate: "2028-02-29" }).success).toBe(
       true,
     );
-    expect(rideEnquirySchema.safeParse({ ...validEnquiry, travelDate: "2026-11-06" }).success).toBe(
-      true,
-    );
     expect(rideEnquirySchema.safeParse({ ...validEnquiry, travelDate: "2027-01-01" }).success).toBe(
       true,
+    );
+  });
+
+  it("rejects past dates using Chicago's local date", () => {
+    expect(rideEnquirySchema.safeParse({ ...validEnquiry, travelDate: "2026-11-06" }).success).toBe(
+      false,
     );
   });
 });
@@ -334,6 +346,13 @@ describe("7 — pickup time validation", () => {
     for (const pickupTime of good) {
       expect(rideEnquirySchema.safeParse({ ...validEnquiry, pickupTime }).success).toBe(true);
     }
+  });
+
+  it("rejects Chicago daylight-saving gaps and repeated local times", () => {
+    const now = new Date("2026-01-01T12:00:00.000Z");
+    expect(validFutureChicagoPickup("2026-03-08", "02:30", now)).toBe(false);
+    expect(validFutureChicagoPickup("2026-11-01", "01:30", now)).toBe(false);
+    expect(validFutureChicagoPickup("2026-03-08", "03:30", now)).toBe(true);
   });
 });
 
