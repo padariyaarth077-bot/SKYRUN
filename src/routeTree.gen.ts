@@ -40,6 +40,7 @@ import { Route as R3ZiG4lFP04tFD1Iv4Vv97gAuthCallbackRouteImport } from './route
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminChatConversationsRouteImport } from './routes/_authenticated/admin.chat-conversations'
 import { Route as AuthenticatedAdminCustomersRouteImport } from './routes/_authenticated/admin.customers'
+import { Route as AuthenticatedAdminInboxRouteImport } from './routes/_authenticated/admin.inbox'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as ApiInternalCommunicationsRouteImport } from './routes/api.internal.communications'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api.webhooks.resend'
@@ -211,6 +212,11 @@ const AuthenticatedAdminCustomersRoute =
     path: '/admin/customers',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminInboxRoute = AuthenticatedAdminInboxRouteImport.update({
+  id: '/admin/inbox',
+  path: '/admin/inbox',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminSettingsRoute =
   AuthenticatedAdminSettingsRouteImport.update({
     id: '/admin/settings',
@@ -307,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback': typeof R3ZiG4lFP04tFD1Iv4Vv97gAuthCallbackRoute
   '/admin/chat-conversations': typeof AuthenticatedAdminChatConversationsRoute
   '/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/internal/communications': typeof ApiInternalCommunicationsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback': typeof R3ZiG4lFP04tFD1Iv4Vv97gAuthCallbackRoute
   '/admin/chat-conversations': typeof AuthenticatedAdminChatConversationsRoute
   '/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/internal/communications': typeof ApiInternalCommunicationsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -394,6 +402,7 @@ export interface FileRoutesById {
   '/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback': typeof R3ZiG4lFP04tFD1Iv4Vv97gAuthCallbackRoute
   '/_authenticated/admin/chat-conversations': typeof AuthenticatedAdminChatConversationsRoute
   '/_authenticated/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/_authenticated/admin/inbox': typeof AuthenticatedAdminInboxRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/internal/communications': typeof ApiInternalCommunicationsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -439,6 +448,7 @@ export interface FileRouteTypes {
     | '/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback'
     | '/admin/chat-conversations'
     | '/admin/customers'
+    | '/admin/inbox'
     | '/admin/settings'
     | '/api/internal/communications'
     | '/api/webhooks/resend'
@@ -481,6 +491,7 @@ export interface FileRouteTypes {
     | '/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback'
     | '/admin/chat-conversations'
     | '/admin/customers'
+    | '/admin/inbox'
     | '/admin/settings'
     | '/api/internal/communications'
     | '/api/webhooks/resend'
@@ -525,6 +536,7 @@ export interface FileRouteTypes {
     | '/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback'
     | '/_authenticated/admin/chat-conversations'
     | '/_authenticated/admin/customers'
+    | '/_authenticated/admin/inbox'
     | '/_authenticated/admin/settings'
     | '/api/internal/communications'
     | '/api/webhooks/resend'
@@ -789,6 +801,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminCustomersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/inbox': {
+      id: '/_authenticated/admin/inbox'
+      path: '/admin/inbox'
+      fullPath: '/admin/inbox'
+      preLoaderRoute: typeof AuthenticatedAdminInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/settings': {
       id: '/_authenticated/admin/settings'
       path: '/admin/settings'
@@ -872,6 +891,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminChatConversationsRoute: typeof AuthenticatedAdminChatConversationsRoute
   AuthenticatedAdminCustomersRoute: typeof AuthenticatedAdminCustomersRoute
+  AuthenticatedAdminInboxRoute: typeof AuthenticatedAdminInboxRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminBookingIdRoute: typeof AuthenticatedAdminBookingIdRoute
@@ -888,6 +908,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminChatConversationsRoute:
     AuthenticatedAdminChatConversationsRoute,
   AuthenticatedAdminCustomersRoute: AuthenticatedAdminCustomersRoute,
+  AuthenticatedAdminInboxRoute: AuthenticatedAdminInboxRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminBookingIdRoute: AuthenticatedAdminBookingIdRoute,

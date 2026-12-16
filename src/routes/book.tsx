@@ -1,13 +1,40 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { InnerPage } from "@/components/inner-page";
-const img = "/vehicle-images/cadillac-escalade-esv-preview.jpg";
+import { CalendarClock, ShieldCheck } from "lucide-react";
+import { BookingAside, BookingJourneyDemo, demoCoupon } from "@/components/booking-journey";
+import { BookingForm } from "@/components/skyrun-site";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { fleetSelection } from "@/lib/public-fleet";
+import { firstRideCoupon, firstRideOfferEnabled, qrRideSource } from "@/lib/qr-ride";
 import { publicSeo } from "@/lib/seo";
+import "@/booking-journey.css";
 
 export const Route = createFileRoute("/book")({
-  validateSearch: (search: Record<string, unknown>): { vehicle?: string } => {
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    vehicle?: string;
+    preview?: "journey" | "qr-admin";
+    source?: typeof qrRideSource;
+    coupon?: typeof demoCoupon | typeof firstRideCoupon;
+  } => {
     const selection = fleetSelection(search["vehicle"]);
-    return selection ? { vehicle: selection.vehicle } : {};
+    const preview = import.meta.env.DEV && search["preview"] === "journey";
+    const liveOffer =
+      firstRideOfferEnabled &&
+      search["source"] === qrRideSource &&
+      search["coupon"] === firstRideCoupon;
+    const qrPreview =
+      import.meta.env.DEV &&
+      search["preview"] === "qr-admin" &&
+      search["source"] === qrRideSource &&
+      search["coupon"] === demoCoupon;
+    return {
+      ...(selection && { vehicle: selection.vehicle }),
+      ...(preview && { preview: "journey" as const }),
+      ...(preview && search["coupon"] === demoCoupon && { coupon: demoCoupon }),
+      ...(qrPreview && { preview: "qr-admin" as const, source: qrRideSource, coupon: demoCoupon }),
+      ...(liveOffer && { source: qrRideSource, coupon: firstRideCoupon }),
+    };
   },
   head: () =>
     publicSeo(
@@ -15,30 +42,80 @@ export const Route = createFileRoute("/book")({
       "Request a Chicago Chauffeur Ride | Skyrun Limo",
       "Send Skyrun your pickup, destination and travel details. The team reviews availability and confirms arrangements directly; submitting a request does not confirm a ride.",
     ),
-
   component: BookPage,
 });
 
 function BookPage() {
-  const { vehicle } = Route.useSearch();
+  const search = Route.useSearch();
+  const { vehicle } = search;
+  const preview = import.meta.env.DEV && search.preview === "journey";
+  const qrPreview =
+    import.meta.env.DEV &&
+    search.preview === "qr-admin" &&
+    search.source === qrRideSource &&
+    search.coupon === demoCoupon;
+  const coupon = preview && search.coupon === demoCoupon ? demoCoupon : undefined;
+  const liveOffer =
+    firstRideOfferEnabled && search.source === qrRideSource && search.coupon === firstRideCoupon;
   const selection = fleetSelection(vehicle);
   return (
-    <InnerPage
-      eyebrow={
-        selection?.special ? "Special Fleet · Request availability" : "Regular Fleet · Ride enquiry"
-      }
-      title={selection ? `Request ${selection.vehicle}.` : "Plan your Chicago ride."}
-      intro={
-        selection?.special
-          ? "Send a request for this specific vehicle. Our team will confirm availability, prepare a custom quote and approve the arrangement before a booking is confirmed."
-          : selection
-            ? "Submit your Regular ride for admin review. Your amount and category availability need approval; no payment is requested during booking."
-            : "Send your route and travel details for a quote. Your ride is confirmed when Skyrun replies."
-      }
-      initialVehicle={vehicle ?? ""}
-      image={img}
-      blocks={[]}
-      showForm
-    />
+    <div className="public-site booking-journey-page">
+      <SiteHeader />
+      <main id="main-content" className="journey-layout">
+        <div className="booking-journey-intro">
+          <img src="/vehicle-images/cadillac-escalade-esv-preview.jpg" alt="" />
+          <div className="booking-journey-intro-copy">
+            <p className="journey-kicker">SkyRun Limo · Chicago</p>
+            <h1>{selection ? "Request " + selection.vehicle : "Plan your ride"}</h1>
+            <p>
+              {selection?.special
+                ? "Request availability and a custom quote for this vehicle."
+                : "Private chauffeur service for airport transfers, business travel, and special occasions."}
+            </p>
+            <div className="booking-journey-intro-facts">
+              <span>
+                <CalendarClock aria-hidden="true" /> Chicago pickup times
+              </span>
+              <span>
+                <ShieldCheck aria-hidden="true" /> Confirmed by SkyRun
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="journey-main">
+          {preview && (
+            <p className="journey-preview-note">Local preview · Sample bookings and rewards</p>
+          )}
+          {qrPreview && (
+            <p className="journey-preview-note">Local CRM walkthrough · Use sample details</p>
+          )}
+          {preview ? (
+            <BookingJourneyDemo
+              key={coupon}
+              renderForm={(demo) => (
+                <BookingForm
+                  key={vehicle}
+                  initialVehicle={vehicle ?? ""}
+                  guided
+                  demo={demo}
+                  initialCoupon={demo.ride === 1 ? coupon : undefined}
+                />
+              )}
+            />
+          ) : (
+            <BookingForm
+              key={qrPreview || liveOffer ? "connect-qr/" + (vehicle ?? "") : vehicle}
+              initialVehicle={vehicle ?? (qrPreview ? "Regular Sedan" : "")}
+              initialCoupon={qrPreview ? demoCoupon : liveOffer ? firstRideCoupon : undefined}
+              guided
+              qrPreview={qrPreview}
+              liveOffer={liveOffer}
+            />
+          )}
+          <BookingAside />
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

@@ -1,4 +1,6 @@
-import { setLeadStatus, readAll, leadSourceLabel } from "@/lib/admin-data";
+import { useAdminRefresh } from "@/components/admin-realtime";
+import { QrRideDetails } from "@/components/qr-ride-details";
+import { displayAdminReference, setLeadStatus, readAll, leadSourceLabel } from "@/lib/admin-data";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +29,7 @@ const STATUSES: LeadStatus[] = [
 type LeadDetailRow = {
   id: string;
   lead_number: string;
+  staff_reference: string | null;
   status: LeadStatus;
   priority: string;
   source: string;
@@ -67,46 +70,50 @@ function LeadDetail() {
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(false);
-    setActivityLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from("leads")
-        .select("*, customers(*), ride_requests(*)")
-        .eq("id", id)
-        .maybeSingle();
-      setLead(data as LeadDetailRow | null);
-      setLoadError(!!error);
-      setLoading(false);
+  const load = useCallback(
+    async (background = false) => {
+      if (!background) setLoading(true);
+      setLoadError(false);
+      setActivityLoading(true);
       try {
-        setActs(
-          await readAll<ActivityRow>((start, end) =>
-            supabase
-              .from("activities")
-              .select("*")
-              .eq("entity_type", "lead")
-              .eq("entity_id", id)
-              .order("created_at", { ascending: false })
-              .order("id")
-              .range(start, end),
-          ),
-        );
-        setActivityError(false);
+        const { data, error } = await supabase
+          .from("leads")
+          .select("*, customers(*), ride_requests(*)")
+          .eq("id", id)
+          .maybeSingle();
+        setLead(data as LeadDetailRow | null);
+        setLoadError(!!error);
+        setLoading(false);
+        try {
+          setActs(
+            await readAll<ActivityRow>((start, end) =>
+              supabase
+                .from("activities")
+                .select("*")
+                .eq("entity_type", "lead")
+                .eq("entity_id", id)
+                .order("created_at", { ascending: false })
+                .order("id")
+                .range(start, end),
+            ),
+          );
+          setActivityError(false);
+        } catch {
+          setActs([]);
+          setActivityError(true);
+        }
       } catch {
-        setActs([]);
+        setLoadError(true);
+        setLead(null);
         setActivityError(true);
+      } finally {
+        setLoading(false);
+        setActivityLoading(false);
       }
-    } catch {
-      setLoadError(true);
-      setLead(null);
-      setActivityError(true);
-    } finally {
-      setLoading(false);
-      setActivityLoading(false);
-    }
-  }, [id]);
+    },
+    [id],
+  );
+  useAdminRefresh(["leads", "activity"], () => load(true));
   useEffect(() => {
     setLead(null);
     setActs([]);
@@ -173,7 +180,9 @@ function LeadDetail() {
     );
   const c = lead.customers;
   return (
-    <AdminShell title={lead.lead_number}>
+    <AdminShell
+      title={displayAdminReference(lead.lead_number, "Legacy enquiry", lead.staff_reference)}
+    >
       <Link to="/admin/leads" className="mb-4 inline-block text-sm underline">
         ← All leads
       </Link>
@@ -194,7 +203,12 @@ function LeadDetail() {
             <div key={ride.id} className="rounded-lg border border-border bg-card p-5">
               <h3 className="font-semibold">
                 <Link to="/admin/ride-request/$id" params={{ id: ride.id }}>
-                  Ride enquiry {ride.request_number}
+                  Ride enquiry{" "}
+                  {displayAdminReference(
+                    ride.request_number,
+                    "Legacy request",
+                    ride.staff_reference,
+                  )}
                 </Link>
               </h3>
               <p>
@@ -214,6 +228,11 @@ function LeadDetail() {
               <p>Pickup: {ride.pickup_location}</p>
               <p>Drop-off: {ride.dropoff_location}</p>
               <p>Passengers: {ride.passenger_count}</p>
+              <QrRideDetails
+                source={ride.intake_source}
+                coupon={ride.coupon_code}
+                eligible={ride.first_ride_offer_eligible}
+              />
               <p className="whitespace-pre-wrap">{ride.notes}</p>
             </div>
           ))}

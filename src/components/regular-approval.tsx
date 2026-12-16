@@ -1,3 +1,6 @@
+import { ADMIN_PAGE_SIZE, displayAdminReference } from "@/lib/admin-data";
+import { useAdminRefresh } from "@/components/admin-realtime";
+import { firstRidePrice } from "@/lib/qr-ride";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,21 +12,29 @@ import type { Database } from "@/integrations/supabase/types";
 
 type Approval = Database["public"]["Tables"]["regular_ride_approvals"]["Row"];
 type Booking = Database["public"]["Tables"]["bookings"]["Row"];
+type ApprovalListRow = Pick<
+  Approval,
+  "ride_request_id" | "category_code" | "state" | "approved_amount" | "currency" | "created_at"
+> & { ride_requests: { request_number: string; staff_reference: string | null } | null };
 
 export function RegularRequests() {
-  const [rows, setRows] = useState<Approval[]>([]),
+  const [rows, setRows] = useState<ApprovalListRow[]>([]),
     [page, setPage] = useState(0),
     [refresh, setRefresh] = useState(0),
     [error, setError] = useState("");
+  useAdminRefresh(["approvals", "rides"], () => setRefresh((n) => n + 1));
   useEffect(() => {
     let live = true;
     setError("");
     supabase
       .from("regular_ride_approvals")
-      .select("*")
+      .select(
+        "ride_request_id,category_code,state,approved_amount,currency,created_at,ride_requests(request_number,staff_reference)",
+      )
       .order("created_at", { ascending: false })
       .order("ride_request_id")
-      .range(page * 25, page * 25 + 24)
+      .range(page * ADMIN_PAGE_SIZE, (page + 1) * ADMIN_PAGE_SIZE)
+      .overrideTypes<ApprovalListRow[], { merge: false }>()
       .then((result) => {
         if (!live) return;
         if (result.error) {
@@ -62,7 +73,7 @@ export function RegularRequests() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {rows.slice(0, ADMIN_PAGE_SIZE).map((row) => (
                 <tr key={row.ride_request_id} className="border-t">
                   <td className="p-2">
                     <Link
@@ -70,7 +81,13 @@ export function RegularRequests() {
                       params={{ id: row.ride_request_id }}
                       className="underline"
                     >
-                      Review request
+                      {row.ride_requests
+                        ? displayAdminReference(
+                            row.ride_requests.request_number,
+                            "Review request",
+                            row.ride_requests.staff_reference,
+                          )
+                        : "Review request"}
                     </Link>
                   </td>
                   <td className="p-2">{row.category_code}</td>
@@ -91,7 +108,7 @@ export function RegularRequests() {
             Previous
           </button>
           <span>Page {page + 1}</span>
-          <button disabled={rows.length < 25} onClick={() => setPage(page + 1)}>
+          <button disabled={rows.length <= ADMIN_PAGE_SIZE} onClick={() => setPage(page + 1)}>
             Next
           </button>
         </div>
@@ -102,9 +119,11 @@ export function RegularRequests() {
 
 export function RegularApproval({
   requestId,
+  firstRideEligible = false,
   onSaved,
 }: {
   requestId: string;
+  firstRideEligible?: boolean;
   onSaved: () => void;
 }) {
   const [row, setRow] = useState<Approval | null>(null),
@@ -141,7 +160,7 @@ export function RegularApproval({
       if (result.error) throw Error();
       setRow(result.data);
       if (result.data) {
-        setAmount(result.data.approved_amount?.toFixed(2) ?? "");
+        setAmount((result.data.offer_base_amount ?? result.data.approved_amount)?.toFixed(2) ?? "");
         setBasis(result.data.pricing_basis ?? "");
         const ride = await supabase
           .from("ride_requests")
@@ -226,6 +245,10 @@ export function RegularApproval({
               ...(data.action === "approve" ? { _availability: data.availability } : {}),
             }),
       });
+      if (result.error?.message === "first ride offer no longer available") {
+        setMessage("The customer has another booking or claim. Verify eligibility before offering a new fare.");
+        return;
+      }
       if (result.error) throw Error();
       setMessage(
         data.action === "approve"
@@ -309,7 +332,7 @@ export function RegularApproval({
         {!row.booking_id && row.state !== "REJECTED" && (
           <form onSubmit={submit} className="regular-review-form">
             <label>
-              Approved amount (USD)
+              {firstRideEligible ? "Fare before discount (USD)" : "Approved amount (USD)"}
               <input
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
@@ -317,6 +340,13 @@ export function RegularApproval({
                 placeholder="Exact agreed amount"
               />
             </label>
+            {firstRideEligible && (
+              <p role="status">
+                {firstRidePrice(amount)
+                  ? `10% offer · customer fare USD ${firstRidePrice(amount)?.total.toFixed(2)}`
+                  : "Enter the full fare. Approval applies the 10% first-ride offer."}
+              </p>
+            )}
             <label>
               Pricing basis / inclusions
               <textarea

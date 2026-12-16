@@ -1,10 +1,21 @@
 import { HeroCarousel } from "@/components/hero-carousel";
+import {
+  BookingProgress,
+  BookingReview,
+  RideStatusTrack,
+  type BookingDemo,
+  type BookingReviewSection,
+  type RideRequestSummary,
+} from "@/components/booking-journey";
 import { ChatWidget } from "@/components/chat-widget";
 import { submitRideEnquiry } from "@/lib/leads.functions";
+import { BookingPlaceInput } from "@/components/booking-place-input";
 import { submitRegularRide } from "@/lib/regular-booking.functions";
+import { submitQrRide } from "@/lib/qr-ride.functions";
+import { firstRideCoupon, qrRideCoupon, qrRideSource } from "@/lib/qr-ride";
 import { regularCode, regularRideSchema } from "@/lib/regular-booking.shared";
 import { chicagoToday, rideEnquirySchema } from "@/lib/ride-enquiry.shared";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -66,33 +77,104 @@ export const faqs = [
 export function BookingForm({
   compact = false,
   initialVehicle = "",
+  guided = false,
+  demo,
+  initialCoupon,
+  qrPreview = false,
+  liveOffer = false,
 }: {
   compact?: boolean;
   initialVehicle?: string;
+  guided?: boolean;
+  demo?: BookingDemo;
+  initialCoupon?: string | undefined;
+  qrPreview?: boolean;
+  liveOffer?: boolean;
 }) {
   const [status, setStatus] = useState("");
   const [supportCode, setSupportCode] = useState("");
-  const [confirmation, setConfirmation] = useState<{
-    reference: string;
-    pickup: string;
-    dropoff: string;
-    date: string;
-    time: string;
-    passengers: string;
-    vehicle: string;
-  } | null>(null);
+  const [confirmation, setConfirmation] = useState<RideRequestSummary | null>(null);
+  const [step, setStep] = useState(0);
+  const [interactive, setInteractive] = useState(false);
+  const [qrCouponApplied, setQrCouponApplied] = useState(false);
+  const [review, setReview] = useState<BookingReviewSection[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const [selectedVehicle, setSelectedVehicle] = useState(initialVehicle);
   const [submitting, setSubmitting] = useState(false);
   const submissionKey = useRef<string | null>(null);
   const inFlight = useRef(false);
+
+  useEffect(() => setInteractive(true), []);
+
+  function changeStep(next: number, field?: HTMLElement) {
+    setStep(next);
+    setStatus("");
+    setSupportCode("");
+    requestAnimationFrame(() => {
+      if (field) {
+        field.focus();
+      } else {
+        stepHeading.current?.focus({ preventScroll: true });
+        formRef.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+      }
+    });
+  }
+
+  function fillSampleTrip() {
+    const form = formRef.current;
+    if (!form) return;
+    const day = new Date(chicagoToday() + "T12:00:00Z");
+    day.setUTCDate(day.getUTCDate() + 1);
+    const fields = {
+      pickup: "O’Hare International Airport (ORD)",
+      dropoff: "Downtown Chicago",
+      date: day.toISOString().slice(0, 10),
+      timeHour: "2",
+      timeMinute: "30",
+      timePeriod: "PM",
+      service: "Airport transfer",
+      passengers: "2",
+      luggageCount: "1–2 bags",
+      name: qrPreview ? "Alex Morgan (QR demo)" : "Alex Morgan",
+      phone: qrPreview ? "+13125550197" : "+13125550100",
+      email: qrPreview ? "qr-demo@example.test" : "guest@example.com",
+      ...(qrPreview && { notes: "Local QR walkthrough. Sample booking only." }),
+    };
+    for (const [name, value] of Object.entries(fields)) {
+      const field = form.elements.namedItem(name);
+      if (
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLSelectElement ||
+        field instanceof HTMLTextAreaElement
+      )
+        field.value = value;
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     setStatus("");
     setSupportCode("");
-    const values = new FormData(form);
     if (inFlight.current) return;
+    const values = new FormData(form);
+    if (guided && step < 3) {
+      const fields = form.querySelectorAll<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >(`[data-booking-step="${step}"] :is(input, select, textarea)`);
+      for (const field of fields) {
+        if (!field.reportValidity()) return;
+      }
+      if (step === 2) setReview(reviewBooking(values));
+      changeStep(step + 1);
+      return;
+    }
+    if (qrPreview && !qrCouponApplied) {
+      setStatus("Tap Apply on DEMO10 to include the sample offer with your request.");
+      form.querySelector<HTMLInputElement>("#journey-coupon")?.focus();
+      return;
+    }
     const key = submissionKey.current ?? crypto.randomUUID();
     submissionKey.current = key;
     const payload = {
@@ -119,15 +201,21 @@ export function BookingForm({
     const parsed = rideEnquirySchema.safeParse(payload.data);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      const field =
-        issue?.path[0] === "pickupTime"
-          ? form.elements.namedItem("timeHour")
-          : issue?.path[0] === "phone"
-            ? form.elements.namedItem("phone")
-            : issue?.path[0] === "travelDate"
-              ? form.elements.namedItem("date")
-              : form.elements.namedItem(String(issue?.path[0] ?? ""));
-      if (field instanceof HTMLElement) field.focus();
+      const schemaField = String(issue?.path[0] ?? "");
+      const formNames: Record<string, string> = {
+        pickupLocation: "pickup",
+        dropoffLocation: "dropoff",
+        pickupTime: "timeHour",
+        travelDate: "date",
+        passengerCount: "passengers",
+        vehiclePreference: "vehicle",
+      };
+      const field = form.elements.namedItem(formNames[schemaField] ?? schemaField);
+      if (field instanceof HTMLElement) {
+        const fieldStep = field.closest<HTMLElement>("[data-booking-step]")?.dataset["bookingStep"];
+        if (guided && fieldStep !== undefined) changeStep(Number(fieldStep), field);
+        else field.focus();
+      }
       setStatus(
         `${fieldLabel(String(issue?.path[0] ?? "details"))}: ${issue?.message ?? "Please review this field."}`,
       );
@@ -137,6 +225,8 @@ export function BookingForm({
     setSubmitting(true);
     setStatus("Sending…");
     const categoryCode = regularCode(String(values.get("vehicle") ?? ""));
+    const offerRequested = qrPreview || (liveOffer && qrCouponApplied);
+    const qr = { source: qrRideSource, coupon: liveOffer ? firstRideCoupon : qrRideCoupon };
     let request: Promise<{ ok: boolean; reference: string }>;
     if (categoryCode) {
       const { vehiclePreference: _preference, ...trip } = parsed.data;
@@ -153,18 +243,28 @@ export function BookingForm({
       if (!regular.success) {
         inFlight.current = false;
         setSubmitting(false);
+        const luggage = form.elements.namedItem("luggageCount");
+        if (guided) changeStep(1, luggage instanceof HTMLElement ? luggage : undefined);
         setStatus("Please describe your luggage needs, including no luggage if applicable.");
         return;
       }
-      request = submitRegularRide({ data: regular.data });
+      request = demo
+        ? Promise.resolve({ ok: true, reference: "SKY-DEMO-0" + demo.ride })
+        : offerRequested
+          ? submitQrRide({ data: { ...qr, kind: "regular", ride: regular.data } })
+          : submitRegularRide({ data: regular.data });
     } else {
-      request = submitRideEnquiry({ data: parsed.data });
+      request = demo
+        ? Promise.resolve({ ok: true, reference: "SKY-DEMO-0" + demo.ride })
+        : offerRequested
+          ? submitQrRide({ data: { ...qr, kind: "enquiry", ride: parsed.data } })
+          : submitRideEnquiry({ data: parsed.data });
     }
     request
       .then((r) => {
         if (!r.ok || !r.reference) throw new Error("Missing confirmation");
         setStatus("");
-        setConfirmation({
+        const summary = {
           reference: r.reference,
           pickup: parsed.data.pickupLocation,
           dropoff: parsed.data.dropoffLocation,
@@ -172,9 +272,14 @@ export function BookingForm({
           time: displayTime(parsed.data.pickupTime),
           passengers: String(parsed.data.passengerCount),
           vehicle: parsed.data.vehiclePreference || "No preference",
-        });
-        trackLead(r.reference);
+        };
+        if (demo) demo.onRequest(summary);
+        else {
+          setConfirmation(summary);
+          if (!qrPreview) trackLead(r.reference);
+        }
         submissionKey.current = null;
+        setQrCouponApplied(false);
         form.reset();
         setSelectedVehicle(initialVehicle);
       })
@@ -192,7 +297,11 @@ export function BookingForm({
 
   if (confirmation) {
     return (
-      <section className="booking-confirmation" role="status" aria-live="polite">
+      <section
+        className={guided ? "booking-journey-panel booking-confirmation" : "booking-confirmation"}
+        role="status"
+        aria-live="polite"
+      >
         <div className="booking-success-mark" aria-hidden="true">
           <svg viewBox="0 0 52 52" focusable="false">
             <path d="m14 27 8 8 17-18" />
@@ -233,15 +342,28 @@ export function BookingForm({
         <p className="booking-confirmation-note">
           Your ride is not confirmed until the Skyrun team confirms availability and arrangements.
         </p>
+        {guided && <RideStatusTrack step={0} />}
         <div className="booking-confirmation-actions">
           <Button asChild className="button-gold">
             <a href="/">
               Back to Home <ArrowRight aria-hidden="true" />
             </a>
           </Button>
-          <Button type="button" variant="outline" onClick={() => setConfirmation(null)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setConfirmation(null);
+              if (guided) changeStep(0);
+            }}
+          >
             Book Another Ride
           </Button>
+          {guided && (
+            <Button asChild variant="outline">
+              <a href="/rewards">My Rewards</a>
+            </Button>
+          )}
         </div>
       </section>
     );
@@ -249,8 +371,11 @@ export function BookingForm({
 
   return (
     <form
-      className={`booking-form${compact ? " booking-form-compact" : ""}`}
+      className={`booking-form${compact ? " booking-form-compact" : ""}${guided ? " booking-journey-panel journey-form" : ""}`}
+      ref={formRef}
       onSubmit={handleSubmit}
+      method="post"
+      noValidate={guided}
       aria-busy={submitting}
     >
       <input
@@ -260,104 +385,161 @@ export function BookingForm({
         aria-hidden="true"
         className="hidden"
       />
-      <header className="booking-form-heading">
-        <p className="booking-form-kicker">YOUR JOURNEY DETAILS</p>
-        <h2>Tell us what you have in mind.</h2>
-        <p>
-          Share the essentials. Our Chicago team will review your request and follow up to confirm
-          availability and next steps.
-        </p>
-      </header>
+      {guided ? (
+        <>
+          <BookingProgress step={step} />
+          <header className="journey-step-heading">
+            <h2 ref={stepHeading} tabIndex={-1}>
+              {
+                [
+                  "Set your route",
+                  "Plan your ride",
+                  "How can we reach you?",
+                  "Review your ride",
+                ][step]
+              }
+            </h2>
+            <p>
+              {
+                [
+                  "Choose your pickup and destination.",
+                  "Set your Chicago pickup time and vehicle preferences.",
+                  "SkyRun will use these details to follow up about your ride.",
+                  "Check your trip and contact details before sending.",
+                ][step]
+              }
+            </p>
+          </header>
+        </>
+      ) : (
+        <header className="booking-form-heading">
+          <p className="booking-form-kicker">YOUR JOURNEY DETAILS</p>
+          <h2>Tell us what you have in mind.</h2>
+          <p>
+            Share the essentials. Our Chicago team will review your request and follow up to confirm
+            availability and next steps.
+          </p>
+        </header>
+      )}
 
-      <section className="booking-form-group" aria-labelledby="booking-journey-heading">
-        <h3 id="booking-journey-heading">
-          <span>01</span>
-          <Route aria-hidden="true" /> Your journey
-        </h3>
-        <div className="form-grid">
-          <label className="form-span-two">
-            <span>Pickup location</span>
-            <input
-              name="pickup"
-              autoComplete="street-address"
-              list="skyrun-locations"
-              placeholder="Address, airport, hotel, or landmark"
-              required
-              maxLength={300}
-            />
-          </label>
-          <label className="form-span-two">
-            <span>Drop-off location</span>
-            <input
-              name="dropoff"
-              list="skyrun-locations"
-              placeholder="Address, airport, hotel, or landmark"
-              required
-              maxLength={300}
-            />
-          </label>
-          <datalist className="hidden" id="skyrun-locations">
-            <option value="O’Hare International Airport (ORD)" />
-            <option value="Chicago Midway International Airport (MDW)" />
-            <option value="Chicago, IL" />
-            <option value="Schaumburg, IL" />
-            <option value="Naperville, IL" />
-            <option value="Evanston, IL" />
-            <option value="Arlington Heights, IL" />
-          </datalist>
-          <label>
-            <span>Pickup date · Chicago</span>
-            <input name="date" type="date" min={chicagoToday()} required />
-          </label>
-          <div className="booking-time-field" role="group" aria-labelledby="booking-time-label">
-            <span id="booking-time-label">Pickup time · Chicago</span>
-            <div className="booking-time-selects">
-              <label className="sr-only" htmlFor="booking-time-hour">
-                Hour
+      <section className="booking-form-group" aria-label="Your journey" hidden={guided && step > 1}>
+        {!guided && (
+          <h3 id="booking-journey-heading">
+            <span>01</span>
+            <Route aria-hidden="true" /> Your journey
+          </h3>
+        )}
+        <div
+          className="form-grid journey-route-fields"
+          data-booking-step="0"
+          hidden={guided && step !== 0}
+        >
+          {guided ? (
+            <>
+              <BookingPlaceInput name="pickup" label="Pickup" />
+              <BookingPlaceInput name="dropoff" label="Drop" />
+            </>
+          ) : (
+            <>
+              <label className="form-span-two">
+                <span>Pickup location</span>
+                <input
+                  name="pickup"
+                  autoComplete="street-address"
+                  list="skyrun-locations"
+                  placeholder="Address, airport, hotel, or landmark"
+                  required
+                  maxLength={300}
+                />
               </label>
-              <select id="booking-time-hour" name="timeHour" defaultValue="" required>
-                <option value="" disabled>
+              <label className="form-span-two">
+                <span>Drop-off location</span>
+                <input
+                  name="dropoff"
+                  list="skyrun-locations"
+                  placeholder="Address, airport, hotel, or landmark"
+                  required
+                  maxLength={300}
+                />
+              </label>
+              <datalist className="hidden" id="skyrun-locations">
+                <option value="O’Hare International Airport (ORD)" />
+                <option value="Chicago Midway International Airport (MDW)" />
+                <option value="Chicago, IL" />
+                <option value="Schaumburg, IL" />
+                <option value="Naperville, IL" />
+                <option value="Evanston, IL" />
+                <option value="Arlington Heights, IL" />
+              </datalist>
+            </>
+          )}
+          {(demo || qrPreview) && (
+            <button className="journey-text-button" type="button" disabled={!interactive} onClick={fillSampleTrip}>
+              Use sample trip
+            </button>
+          )}
+        </div>
+        <div hidden={guided && step !== 1} data-booking-step="1">
+          <div className="form-grid journey-time-fields">
+            <label>
+              <span>Pickup date · Chicago</span>
+              <input name="date" type="date" min={chicagoToday()} required />
+            </label>
+            <div className="booking-time-field" role="group" aria-labelledby="booking-time-label">
+              <span id="booking-time-label">Pickup time · Chicago</span>
+              <div className="booking-time-selects">
+                <label className="sr-only" htmlFor="booking-time-hour">
                   Hour
-                </option>
-                {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
-                  <option key={hour}>{hour}</option>
-                ))}
-              </select>
-              <span aria-hidden="true">:</span>
-              <label className="sr-only" htmlFor="booking-time-minute">
-                Minute
-              </label>
-              <select id="booking-time-minute" name="timeMinute" defaultValue="" required>
-                <option value="" disabled>
-                  Min
-                </option>
-                {Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, "0")).map(
-                  (minute) => (
-                    <option key={minute}>{minute}</option>
-                  ),
-                )}
-              </select>
-              <label className="sr-only" htmlFor="booking-time-period">
-                AM or PM
-              </label>
-              <select id="booking-time-period" name="timePeriod" defaultValue="" required>
-                <option value="" disabled>
-                  AM/PM
-                </option>
-                <option>AM</option>
-                <option>PM</option>
-              </select>
+                </label>
+                <select id="booking-time-hour" name="timeHour" defaultValue="" required>
+                  <option value="" disabled>
+                    Hour
+                  </option>
+                  {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
+                    <option key={hour}>{hour}</option>
+                  ))}
+                </select>
+                <span aria-hidden="true">:</span>
+                <label className="sr-only" htmlFor="booking-time-minute">
+                  Minute
+                </label>
+                <select id="booking-time-minute" name="timeMinute" defaultValue="" required>
+                  <option value="" disabled>
+                    Min
+                  </option>
+                  {Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, "0")).map(
+                    (minute) => (
+                      <option key={minute}>{minute}</option>
+                    ),
+                  )}
+                </select>
+                <label className="sr-only" htmlFor="booking-time-period">
+                  AM or PM
+                </label>
+                <select id="booking-time-period" name="timePeriod" defaultValue="" required>
+                  <option value="" disabled>
+                    AM/PM
+                  </option>
+                  <option>AM</option>
+                  <option>PM</option>
+                </select>
+              </div>
             </div>
           </div>
+          <p className="booking-form-helper">
+            <Clock aria-hidden="true" /> All pickup times are interpreted as Chicago local time.
+          </p>
         </div>
-        <p className="booking-form-helper">
-          <Clock aria-hidden="true" /> All pickup times are interpreted as Chicago local time.
-        </p>
       </section>
 
-      <section className="booking-form-group" aria-labelledby="booking-service-heading">
+      <section
+        className="booking-form-group"
+        aria-labelledby="booking-service-heading"
+        data-booking-step="1"
+        hidden={guided && step !== 1}
+      >
         <h3 id="booking-service-heading">
-          <span>02</span>
+          {!guided && <span>02</span>}
           <CarFront aria-hidden="true" /> Service &amp; vehicle
         </h3>
         <div className="form-grid">
@@ -442,11 +624,18 @@ export function BookingForm({
         </div>
       </section>
 
-      <section className="booking-form-group" aria-labelledby="booking-contact-heading">
-        <h3 id="booking-contact-heading">
-          <span>03</span>
-          <UserRound aria-hidden="true" /> Contact details
-        </h3>
+      <section
+        className="booking-form-group"
+        aria-label="Contact details"
+        data-booking-step="2"
+        hidden={guided && step !== 2}
+      >
+        {!guided && (
+          <h3 id="booking-contact-heading">
+            <span>03</span>
+            <UserRound aria-hidden="true" /> Contact details
+          </h3>
+        )}
         <div className="form-grid">
           <label>
             <span>Full name</span>
@@ -501,9 +690,14 @@ export function BookingForm({
         </div>
       </section>
 
-      <section className="booking-form-group" aria-labelledby="booking-notes-heading">
+      <section
+        className="booking-form-group"
+        aria-labelledby="booking-notes-heading"
+        data-booking-step="2"
+        hidden={guided && step !== 2}
+      >
         <h3 id="booking-notes-heading">
-          <span>04</span>
+          {!guided && <span>04</span>}
           <NotebookPen aria-hidden="true" /> Additional requests
         </h3>
         <label className="booking-notes-field">
@@ -518,11 +712,40 @@ export function BookingForm({
           />
         </label>
       </section>
-      <div className="form-submit-row">
-        <Button className="button-gold" type="submit" disabled={submitting}>
-          {submitting ? "Sending request…" : "Send ride request"} <ArrowRight aria-hidden="true" />
+      {guided && (
+        <section aria-label="Trip review" hidden={step !== 3}>
+          <BookingReview
+            sections={review}
+            onEdit={changeStep}
+            demoRide={demo?.ride}
+            initialCoupon={initialCoupon}
+            onCouponApply={qrPreview || liveOffer ? setQrCouponApplied : undefined}
+            liveOffer={liveOffer}
+          />
+        </section>
+      )}
+
+      <div className={guided ? "journey-form-actions" : "form-submit-row"}>
+        {guided && step > 0 && (
+          <Button
+            variant="outline"
+            type="button"
+            disabled={submitting}
+            onClick={() => changeStep(step - 1)}
+          >
+            Back
+          </Button>
+        )}
+        <Button
+          className={guided ? "journey-primary" : "button-gold"}
+          key={guided && step < 3 ? "continue" : "send-request"}
+          type="submit"
+          disabled={submitting || (guided && !interactive)}
+        >
+          {submitting ? "Sending request…" : guided && step < 3 ? "Continue" : "Send ride request"}{" "}
+          <ArrowRight aria-hidden="true" />
         </Button>
-        {status && !submitting && (
+        {status && !submitting && !guided && (
           <button
             type="button"
             onClick={(event) => {
@@ -536,9 +759,11 @@ export function BookingForm({
             Start a new enquiry
           </button>
         )}
-        <p>
-          Sent securely to the Skyrun team. Availability and ride details are confirmed directly.
-        </p>
+        {!guided && (
+          <p>
+            Sent securely to the Skyrun team. Availability and ride details are confirmed directly.
+          </p>
+        )}
       </div>
       {status && (
         <p className="form-status" role="alert" aria-live="assertive">
@@ -550,6 +775,30 @@ export function BookingForm({
       )}
     </form>
   );
+}
+
+function reviewBooking(values: FormData): BookingReviewSection[] {
+  const field = (name: string) => String(values.get(name) ?? "").trim();
+  const time = [field("timeHour") + ":" + field("timeMinute"), field("timePeriod")].join(" ");
+  return [
+    { title: "Route", lines: [field("pickup") + " → " + field("dropoff")] },
+    {
+      title: "Ride details",
+      lines: [
+        field("date") + " · " + time + " Chicago time",
+        field("service") +
+          " · " +
+          field("passengers") +
+          " passenger(s) · " +
+          (field("vehicle") || "No vehicle preference"),
+        [field("luggageCount"), field("luggageDetails")].filter(Boolean).join(" · "),
+      ],
+    },
+    {
+      title: "Contact",
+      lines: [field("name"), field("email") + " · " + field("phone"), field("notes")],
+    },
+  ];
 }
 
 function toTwentyFourHourTime(hour: string, minute: string, period: string) {

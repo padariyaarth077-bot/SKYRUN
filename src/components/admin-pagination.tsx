@@ -1,3 +1,5 @@
+import { ADMIN_PAGE_SIZE } from "@/lib/admin-data";
+
 export function AdminPagination({
   page,
   total,
@@ -7,24 +9,25 @@ export function AdminPagination({
   total: number;
   onChange: (page: number) => void;
 }) {
-  const pages = Math.max(1, Math.ceil(total / 50));
+  const pages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
+  if (pages === 1) return null;
   return (
     <nav
       aria-label="Results pagination"
-      className="flex items-center justify-end gap-3 p-3 text-sm"
+      className="flex flex-wrap items-center justify-end gap-2 p-3 text-sm"
     >
       <span>
-        {total} results · Page {page + 1} of {pages}
+        {page * ADMIN_PAGE_SIZE + 1}–{Math.min((page + 1) * ADMIN_PAGE_SIZE, total)} of {total}
       </span>
       <button
-        className="rounded border px-3 py-1 disabled:opacity-40"
+        className="min-h-11 rounded-lg border px-3 disabled:opacity-40"
         disabled={page === 0}
         onClick={() => onChange(page - 1)}
       >
         Previous
       </button>
       <button
-        className="rounded border px-3 py-1 disabled:opacity-40"
+        className="min-h-11 rounded-lg border px-3 disabled:opacity-40"
         disabled={page + 1 >= pages}
         onClick={() => onChange(page + 1)}
       >

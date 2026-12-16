@@ -1,4 +1,7 @@
+import { displayAdminReference } from "@/lib/admin-data";
+import { useAdminRefresh } from "@/components/admin-realtime";
 import { RegularApproval } from "@/components/regular-approval";
+import { QrRideDetails } from "@/components/qr-ride-details";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,37 +17,52 @@ type Ride = Database["public"]["Tables"]["ride_requests"]["Row"];
 function RideDetail() {
   const { id } = Route.useParams();
   const [ride, setRide] = useState<Ride | null>(null),
-    [customer, setCustomer] = useState<{ id: string; full_name: string } | null>(null),
+    [customer, setCustomer] = useState<{
+      id: string;
+      full_name: string;
+      email: string | null;
+      phone: string | null;
+    } | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    setRide(null);
-    setCustomer(null);
-    try {
-      const r = await supabase.from("ride_requests").select("*").eq("id", id).maybeSingle();
-      if (r.error) throw r.error;
-      if (!r.data) return;
-      setRide(r.data);
-      const c = await supabase
-        .from("customers")
-        .select("id,full_name")
-        .eq("id", r.data.customer_id)
-        .maybeSingle();
-      if (c.error) throw c.error;
-      setCustomer(c.data);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  const load = useCallback(
+    async (background = false) => {
+      if (!background) setLoading(true);
+      setError(false);
+      setRide(null);
+      setCustomer(null);
+      try {
+        const r = await supabase.from("ride_requests").select("*").eq("id", id).maybeSingle();
+        if (r.error) throw r.error;
+        if (!r.data) return;
+        setRide(r.data);
+        const c = await supabase
+          .from("customers")
+          .select("id,full_name,email,phone")
+          .eq("id", r.data.customer_id)
+          .maybeSingle();
+        if (c.error) throw c.error;
+        setCustomer(c.data);
+      } catch {
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [id],
+  );
+  useAdminRefresh(["rides", "approvals"], () => load(true));
   useEffect(() => {
     void load();
   }, [load]);
   return (
-    <AdminShell title={ride?.request_number ?? "Ride request"}>
+    <AdminShell
+      title={
+        ride
+          ? displayAdminReference(ride.request_number, "Legacy ride request", ride.staff_reference)
+          : "Ride request"
+      }
+    >
       <Link to="/admin/m/$module" params={{ module: "ride-requests" }} className="underline">
         ← Ride requests
       </Link>
@@ -52,7 +70,7 @@ function RideDetail() {
         <p role="status">Loading ride request…</p>
       ) : error ? (
         <p role="alert">
-          Could not load ride request. <button onClick={load}>Retry</button>
+          Could not load ride request. <button onClick={() => void load()}>Retry</button>
         </p>
       ) : !ride ? (
         <p>Ride request not found or unavailable.</p>
@@ -63,14 +81,23 @@ function RideDetail() {
               <StatusBadge status={ride.status} />
               <p>A ride request is an enquiry; it does not confirm a booking.</p>
               {customer && (
-                <Link
-                  to="/admin/customer/$id"
-                  params={{ id: customer.id }}
-                  className="block underline"
-                >
-                  {customer.full_name}
-                </Link>
+                <div>
+                  <Link
+                    to="/admin/customer/$id"
+                    params={{ id: customer.id }}
+                    className="block underline"
+                  >
+                    {customer.full_name}
+                  </Link>
+                  {customer.email && <p>{customer.email}</p>}
+                  {customer.phone && <p>{customer.phone}</p>}
+                </div>
               )}
+              <QrRideDetails
+                source={ride.intake_source}
+                coupon={ride.coupon_code}
+                eligible={ride.first_ride_offer_eligible}
+              />
               {ride.lead_id ? (
                 <Link
                   to="/admin/leads/$id"
@@ -105,7 +132,11 @@ function RideDetail() {
               <p className="whitespace-pre-wrap">{ride.notes ?? "No trip notes supplied."}</p>
             </div>
           </Panel>
-          <RegularApproval requestId={id} onSaved={load} />
+          <RegularApproval
+            requestId={id}
+            firstRideEligible={ride.first_ride_offer_eligible === true}
+            onSaved={load}
+          />
         </>
       )}
     </AdminShell>

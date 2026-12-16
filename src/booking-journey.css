@@ -1,0 +1,939 @@
+/* Public booking flow */
+.booking-journey-page {
+  --journey-navy: #141d2c;
+  --journey-cream: #fcfaf6;
+  --journey-ink: #1f2430;
+  --journey-muted: #5f5a52;
+  --journey-border: #ded4c5;
+  --journey-gold: #ad7934;
+  --journey-champagne: #f5e4c9;
+  background: #f3eee6;
+  color: var(--journey-ink);
+}
+
+.journey-layout {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2.4rem);
+  width: min(100% - 2rem, 71.5rem);
+  margin-inline: auto;
+  padding-block: clamp(1rem, 4vw, 3.5rem) 3.1rem;
+}
+
+.booking-journey-intro {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+  align-items: end;
+  min-height: 9.75rem;
+  overflow: hidden;
+  border-radius: 1.2rem;
+  background: var(--journey-navy);
+  color: #fff8ed;
+}
+
+.booking-journey-intro > img,
+.booking-journey-intro::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.booking-journey-intro > img {
+  object-fit: cover;
+  object-position: 50% 55%;
+}
+.booking-journey-intro::after {
+  content: "";
+  background: linear-gradient(0deg, #121a27fb, #111925c0 42%, #10152130 100%);
+}
+.booking-journey-intro-copy {
+  padding: clamp(1.05rem, 4vw, 2rem);
+}
+.journey-kicker {
+  margin: 0 0 0.42rem;
+  color: #825925;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.booking-journey-intro .journey-kicker {
+  color: #f5d5a2;
+}
+.booking-journey-intro h1,
+.booking-journey-panel h2 {
+  margin: 0;
+  font:
+    600 clamp(1.82rem, 5vw, 2.75rem)/1.06 var(--font-display, Georgia),
+    Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+.booking-journey-intro-copy > p:last-of-type {
+  max-width: 29ch;
+  margin: 0.6rem 0 0;
+  color: #efe6d8;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.booking-journey-intro-facts {
+  display: none;
+}
+.booking-journey-intro-facts span,
+.journey-assurance {
+  display: flex;
+  align-items: center;
+  gap: 0.47rem;
+}
+.booking-journey-intro-facts svg,
+.journey-assurance svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.booking-journey-intro-facts svg {
+  color: #edc784;
+}
+.journey-main {
+  min-width: 0;
+}
+.journey-preview-note {
+  width: fit-content;
+  margin: 0 0 0.58rem auto;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid var(--journey-border);
+  border-radius: 999px;
+  color: #645138;
+  font-size: 0.72rem;
+}
+
+.public-site .booking-journey-panel {
+  min-width: 0;
+  scroll-margin-top: 5.3rem;
+  margin: 0;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--journey-border);
+  border-radius: 1.15rem;
+  background: var(--journey-cream);
+  color: var(--journey-ink);
+  box-shadow: 0 0.65rem 2rem #35240c0c;
+}
+
+.journey-progress {
+  margin-bottom: 1.43rem;
+}
+.journey-progress ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.24rem;
+  margin: 0 0 0.7rem;
+  padding: 0;
+  list-style: none;
+}
+.journey-progress li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.34rem;
+  color: var(--journey-muted);
+  font-size: clamp(0.64rem, 2.45vw, 0.84rem);
+}
+.journey-progress li > span {
+  display: grid;
+  width: 1.28rem;
+  height: 1.28rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--journey-border);
+  border-radius: 50%;
+  font-weight: 800;
+}
+.journey-progress li[data-reached="true"] > span {
+  background: var(--journey-champagne);
+  border-color: #cfab74;
+}
+.journey-progress li[aria-current] {
+  color: var(--journey-navy);
+}
+.journey-progress li[aria-current] > span {
+  background: var(--journey-navy);
+  border-color: transparent;
+  color: #fff8ed;
+}
+.journey-progress-track {
+  height: 0.32rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e5d9c8;
+}
+.journey-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a66e2a, #e2b76f);
+  transition: width 380ms cubic-bezier(0.22, 0.72, 0.25, 1);
+}
+
+.journey-step-heading {
+  margin-bottom: 1rem;
+}
+.booking-journey-panel h2:focus {
+  outline: none;
+}
+.journey-step-heading p,
+.journey-description {
+  margin: 0.45rem 0 0;
+  color: var(--journey-muted);
+  font-size: 0.9rem;
+  line-height: 1.46;
+}
+.public-site .journey-form [hidden] {
+  display: none !important;
+}
+.public-site .journey-form .booking-form-group {
+  padding: 0;
+  margin: 0 0 0.7rem;
+  border: 0;
+}
+.public-site .journey-form .booking-form-group > h3 {
+  color: var(--journey-navy);
+}
+.public-site .journey-form :is(input, select, textarea) {
+  border-color: var(--journey-border);
+  border-radius: 0.66rem;
+  background: #fffefa;
+  color: var(--journey-ink);
+}
+.public-site .journey-form :is(input, select, textarea):focus {
+  outline-color: #a06f36;
+}
+.public-site .journey-form label > span {
+  color: var(--journey-navy);
+}
+.public-site .journey-form .journey-route-fields {
+  gap: 0.64rem;
+}
+.public-site .journey-form .journey-route-fields label > span {
+  font-size: 0.9rem;
+}
+.public-site .journey-form .journey-route-fields input {
+  min-height: 3.1rem;
+}
+
+/* Location autocomplete on the route step. */
+.public-site .journey-form .booking-place-field {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.public-site .journey-form .booking-place-field > label {
+  color: var(--journey-navy);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.booking-place-field:focus-within {
+  z-index: 3;
+}
+
+.booking-place-popup {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  border: 1px solid var(--journey-border);
+  border-radius: 0.7rem;
+  background: var(--journey-cream);
+  box-shadow: 0 0.85rem 2rem #1f24302b;
+}
+
+.booking-place-options {
+  display: block;
+  max-height: min(17rem, 34vh);
+  margin: 0;
+  padding: 0.24rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.booking-place-options li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.53rem 0.54rem;
+  border-radius: 0.46rem;
+  color: var(--journey-ink);
+  cursor: pointer;
+}
+
+.booking-place-options li:hover,
+.booking-place-options li[aria-selected="true"] {
+  background: var(--journey-champagne);
+}
+
+.booking-place-icon {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: #f1e8da;
+  color: #855924;
+}
+
+.booking-place-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.booking-place-options strong,
+.booking-place-options small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.booking-place-options strong {
+  font-size: 0.87rem;
+  font-weight: 750;
+}
+
+.booking-place-options small,
+.booking-place-message,
+.booking-place-credit {
+  color: var(--journey-muted);
+  font-size: 0.73rem;
+}
+
+.booking-place-message,
+.booking-place-credit {
+  display: block;
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+}
+
+.booking-place-credit {
+  border-top: 1px solid var(--journey-border);
+  text-align: right;
+  text-decoration: underline;
+}
+
+.journey-text-button {
+  width: fit-content;
+  min-height: 2.3rem;
+  padding: 0.15rem 0.1rem;
+  border: 0;
+  background: transparent;
+  color: #79501d;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.journey-form-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.95rem;
+  padding-block: 0.48rem max(0.12rem, env(safe-area-inset-bottom));
+  background: var(--journey-cream);
+}
+.journey-form-actions > button {
+  min-height: 2.85rem;
+  border-radius: 0.68rem;
+}
+.public-site .journey-primary {
+  min-height: 2.85rem;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 1px solid var(--journey-navy);
+  border-radius: 0.68rem;
+  background: var(--journey-navy);
+  color: #fff8ec;
+  font-weight: 750;
+}
+.public-site .journey-primary:hover {
+  background: #27354a;
+  color: #fff;
+}
+.journey-form-actions .journey-primary {
+  flex: 1;
+}
+.journey-primary svg {
+  width: 1rem;
+  height: 1rem;
+  color: #eed5a6;
+}
+.journey-assurance {
+  justify-content: center;
+  margin: 0.75rem auto 0;
+  color: var(--journey-muted);
+  font-size: 0.75rem;
+}
+.journey-assurance p {
+  margin: 0;
+}
+
+.journey-review {
+  display: grid;
+  gap: 0.73rem;
+}
+.journey-review-sections {
+  border: 1px solid var(--journey-border);
+  border-radius: 0.72rem;
+}
+.journey-review-row {
+  display: flex;
+  gap: 0.65rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 0.65rem 0.74rem;
+}
+.journey-review-row + .journey-review-row {
+  border-top: 1px solid var(--journey-border);
+}
+.journey-review-row h3 {
+  margin: 0 0 0.15rem;
+  font-size: 0.83rem;
+  font-weight: 800;
+}
+.journey-review-row p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--journey-muted);
+  font-size: 0.81rem;
+}
+.journey-review-row /* Location autocomplete on the route step. */
+.public-site .journey-form .booking-place-field {
+  position: relative;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.public-site .journey-form .booking-place-field > label {
+  color: var(--journey-navy);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.booking-place-field:focus-within {
+  z-index: 3;
+}
+
+.booking-place-popup {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  border: 1px solid var(--journey-border);
+  border-radius: 0.7rem;
+  background: var(--journey-cream);
+  box-shadow: 0 0.85rem 2rem #1f24302b;
+}
+
+.booking-place-options {
+  display: block;
+  max-height: min(17rem, 34vh);
+  margin: 0;
+  padding: 0.24rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.booking-place-options li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.53rem 0.54rem;
+  border-radius: 0.46rem;
+  color: var(--journey-ink);
+  cursor: pointer;
+}
+
+.booking-place-options li:hover,
+.booking-place-options li[aria-selected="true"] {
+  background: var(--journey-champagne);
+}
+
+.booking-place-icon {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: #f1e8da;
+  color: #855924;
+}
+
+.booking-place-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.booking-place-options strong,
+.booking-place-options small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.booking-place-options strong {
+  font-size: 0.87rem;
+  font-weight: 750;
+}
+
+.booking-place-options small,
+.booking-place-message,
+.booking-place-credit {
+  color: var(--journey-muted);
+  font-size: 0.73rem;
+}
+
+.booking-place-message,
+.booking-place-credit {
+  display: block;
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+}
+
+.booking-place-credit {
+  border-top: 1px solid var(--journey-border);
+  text-align: right;
+  text-decoration: underline;
+}
+
+.journey-text-button {
+  min-height: 1.9rem;
+  flex: none;
+}
+.journey-coupon {
+  padding: 0.66rem 0.74rem;
+  border: 1px dashed #af8a56;
+  border-radius: 0.72rem;
+  background: #fcf1db;
+}
+.journey-coupon > label {
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.journey-coupon > div {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+  margin-top: 0.29rem;
+}
+.journey-coupon input {
+  min-width: 0;
+  flex: 1;
+}
+.journey-coupon button {
+  height: auto;
+  min-height: 2.4rem;
+}
+.journey-coupon p {
+  margin: 0.33rem 0 0;
+  color: var(--journey-muted);
+  font-size: 0.75rem;
+}
+.journey-coupon p[data-result="applied"] {
+  color: #225136;
+}
+.journey-coupon p[data-result="invalid"] {
+  color: #872c23;
+}
+.journey-quote {
+  display: grid;
+  gap: 0.32rem;
+  margin: 0;
+  padding: 0.7rem 0.77rem;
+  border: 1px solid var(--journey-border);
+  border-radius: 0.72rem;
+  background: #f3ebdd;
+  font-size: 0.83rem;
+}
+.journey-quote div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.journey-quote dd {
+  margin: 0;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.journey-total {
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--journey-border);
+  font-weight: 800;
+}
+
+.journey-dispatch .journey-primary,
+.journey-rewards .journey-primary {
+  width: 100%;
+  margin-top: 0.84rem;
+}
+.journey-current-status {
+  min-height: 5rem;
+}
+.journey-trip-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.56rem;
+  margin: 0.7rem 0;
+  padding: 0.64rem 0.72rem;
+  border: 1px solid var(--journey-border);
+  border-radius: 0.72rem;
+  background: #f4eddf;
+  color: var(--journey-navy);
+}
+.journey-trip-summary > svg {
+  flex: none;
+  color: #8a5b24;
+}
+.journey-trip-summary p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.8rem;
+}
+.journey-trip-summary p svg {
+  width: 0.83rem;
+  height: 0.83rem;
+  transform: rotate(-90deg);
+}
+.ride-status-track {
+  margin: 0.92rem 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.ride-status-track li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.59rem;
+  min-height: 2rem;
+  color: var(--journey-muted);
+  font-size: 0.84rem;
+}
+.ride-status-track li > span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 1.32rem;
+  height: 1.32rem;
+  place-items: center;
+  border: 1px solid var(--journey-border);
+  border-radius: 50%;
+  background: var(--journey-cream);
+  font-size: 0.71rem;
+  font-weight: 800;
+}
+.ride-status-track li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  left: 0.62rem;
+  width: 1px;
+  height: 100%;
+  background: #dacdb9;
+}
+.ride-status-track li[data-complete="true"] > span {
+  background: var(--journey-champagne);
+  border-color: #c9a367;
+  color: #704715;
+}
+.ride-status-track li[aria-current] {
+  font-weight: 800;
+  color: var(--journey-navy);
+}
+.ride-status-track li[aria-current] > span {
+  background: var(--journey-navy);
+  color: #fff;
+  border-color: transparent;
+}
+.ride-status-track svg {
+  width: 0.78rem;
+}
+.journey-searching,
+.journey-assignment {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  padding: 0.68rem;
+  border-radius: 0.72rem;
+  background: var(--journey-navy);
+  color: #fff8ed;
+  font-size: 0.82rem;
+}
+.journey-searching > span {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #634c2d;
+  color: #f4d398;
+}
+.journey-searching > span::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid #f5cf91;
+  border-radius: 50%;
+  animation: chauffeur-search 1.65s ease-out infinite;
+}
+.journey-searching svg {
+  width: 1.17rem;
+  height: 1.17rem;
+}
+@keyframes chauffeur-search {
+  from {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+}
+.journey-assignment img {
+  width: 5rem;
+  height: 3.2rem;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+.journey-assignment p {
+  margin: 0;
+  color: #e5d6c4;
+  font-size: 0.76rem;
+}
+
+.journey-rewards-card {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--journey-border);
+  border-radius: 0.72rem;
+  background: #f5eddf;
+}
+.journey-rewards-card > p {
+  margin: 0.22rem 0 0;
+  color: var(--journey-muted);
+  font-size: 0.8rem;
+}
+.journey-rewards-track {
+  position: relative;
+  margin-block: 0.5rem 0.7rem;
+  padding-top: 1.85rem;
+}
+.journey-rewards-car {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  width: 2rem;
+  height: 1.35rem;
+  place-items: center;
+  border: 1px solid #c79755;
+  border-radius: 0.5rem;
+  background: var(--journey-navy);
+  color: #f5d8a1;
+  left: var(--rewards-progress);
+  transform: translateX(-50%);
+  animation: limo-advance 820ms cubic-bezier(0.2, 0.66, 0.2, 1) both;
+}
+.journey-rewards-car svg {
+  width: 1rem;
+  height: 1rem;
+}
+.journey-rewards-track ol {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.journey-rewards-track ol::before,
+.journey-rewards-track ol::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0.76rem;
+  height: 0.23rem;
+  border-radius: 999px;
+}
+.journey-rewards-track ol::before {
+  left: 0;
+  right: 8.333%;
+  background: #dbccb4;
+}
+.journey-rewards-track ol::after {
+  left: 0;
+  width: var(--rewards-progress);
+  background: linear-gradient(90deg, #a6712c, #d8a65d);
+  animation: fill-rewards 820ms cubic-bezier(0.2, 0.66, 0.2, 1) both;
+}
+.journey-rewards-track li {
+  display: grid;
+  justify-items: center;
+  gap: 0.24rem;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+.journey-rewards-track li > span:first-child {
+  display: grid;
+  width: 1.72rem;
+  height: 1.72rem;
+  place-items: center;
+  border: 1px solid #cdbc9d;
+  border-radius: 50%;
+  background: var(--journey-cream);
+}
+.journey-rewards-track li[data-done="true"] > span:first-child,
+.journey-rewards-track li[data-unlocked="true"] > span:first-child {
+  background: var(--journey-champagne);
+  border-color: #ad7f42;
+  color: #724915;
+}
+.journey-rewards-track li[data-unlocked="true"] {
+  font-weight: 800;
+}
+.journey-rewards-track li svg {
+  width: 0.93rem;
+  height: 0.93rem;
+}
+@keyframes limo-advance {
+  from {
+    left: var(--rewards-previous);
+  }
+  to {
+    left: var(--rewards-progress);
+  }
+}
+@keyframes fill-rewards {
+  from {
+    width: var(--rewards-previous);
+  }
+  to {
+    width: var(--rewards-progress);
+  }
+}
+
+.journey-unlocked,
+.journey-member-rate {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.36rem;
+  text-align: center;
+}
+.journey-unlocked {
+  padding: 0.56rem;
+  border: 1px solid #c79b5a;
+  border-radius: 0.55rem;
+  background: var(--journey-champagne);
+  color: #624016;
+  font-size: 0.86rem;
+  font-weight: 800;
+  animation: reward-reveal 600ms 650ms ease-out both;
+}
+.journey-member-rate svg,
+.journey-unlocked svg {
+  width: 1rem;
+  flex: none;
+}
+.journey-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.journey-sparks i {
+  position: absolute;
+  top: 50%;
+  left: calc(16% + var(--spark) * 7.5%);
+  width: 0.3rem;
+  height: 0.42rem;
+  border-radius: 1px;
+  background: #b47c37;
+  animation: reward-spark 740ms 820ms ease-out both;
+}
+.journey-sparks i:nth-child(odd) {
+  background: #eac98c;
+}
+@keyframes reward-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes reward-spark {
+  from {
+    opacity: 0;
+    transform: translateY(0) rotate(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-1.75rem) rotate(140deg);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(1.3rem) rotate(290deg);
+  }
+}
+
+@media (min-width: 820px) {
+  .journey-layout {
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    align-items: start;
+  }
+  .booking-journey-intro {
+    min-height: 30rem;
+  }
+  .booking-journey-intro-copy > p:last-of-type {
+    font-size: 1rem;
+  }
+  .booking-journey-intro-facts {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 1rem;
+    font-size: 0.78rem;
+    color: #f7e8d0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-progress-track span,
+  .journey-searching > span::before,
+  .journey-rewards-car,
+  .journey-rewards-track ol::after,
+  .journey-unlocked,
+  .journey-sparks i {
+    animation: none;
+    transition: none;
+  }
+  .journey-sparks {
+    display: none;
+  }
+}

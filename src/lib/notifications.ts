@@ -1,3 +1,4 @@
+import { adminHref } from "@/lib/admin-routes";
 import { z } from "zod";
 export const eventKinds = [
   "RIDE_ENQUIRY",
@@ -11,10 +12,26 @@ export const eventKinds = [
   "PAYMENT_EXCEPTION",
   "COMMUNICATION_FAILED",
 ] as const;
+export const notificationEntityTypes = [
+  "lead",
+  "booking",
+  "conversation",
+  "ride_request",
+  "quote",
+  "customer",
+  "communication",
+] as const;
+export const soundToneLabels = {
+  premium: "Premium chime",
+  classic: "Classic tone",
+  soft: "Soft chime",
+} as const;
+export type NotificationSoundTone = keyof typeof soundToneLabels;
 export const preferencesSchema = z
   .object({
     in_app: z.boolean(),
     sound: z.boolean(),
+    sound_tone: z.enum(["premium", "classic", "soft"]).default("premium"),
     volume: z.number().min(0).max(1),
     normal: z.boolean(),
     important: z.boolean(),
@@ -32,6 +49,7 @@ export type NotificationPreferences = z.infer<typeof preferencesSchema>;
 export const defaultPreferences: NotificationPreferences = {
   in_app: true,
   sound: true,
+  sound_tone: "premium",
   volume: 0.35,
   normal: true,
   important: true,
@@ -46,7 +64,7 @@ export const notificationSchema = z.object({
   kind: z.enum(eventKinds),
   severity: z.enum(["NORMAL", "IMPORTANT", "URGENT"]),
   title: z.string().max(160),
-  entity_type: z.enum(["lead", "booking", "conversation", "ride_request"]),
+  entity_type: z.enum(notificationEntityTypes),
   entity_id: z.string().uuid(),
   created_at: z.string(),
   read_at: z.string().nullable(),
@@ -64,12 +82,16 @@ export function parsePreferences(value: Record<string, unknown>) {
 }
 export function notificationRoute(n: Pick<StaffNotification, "entity_type" | "entity_id">) {
   if (!z.string().uuid().safeParse(n.entity_id).success) return null;
-  if (n.entity_type === "ride_request") return `/admin/ride-request/${n.entity_id}`;
-  return n.entity_type === "lead"
-    ? `/admin/leads/${n.entity_id}`
-    : n.entity_type === "booking"
-      ? `/admin/booking/${n.entity_id}`
-      : `/admin/chat-conversations?conversation=${n.entity_id}`;
+  const routes = {
+    lead: `/admin/leads/${n.entity_id}`,
+    booking: `/admin/booking/${n.entity_id}`,
+    conversation: `/admin/chat-conversations?conversation=${n.entity_id}`,
+    ride_request: `/admin/ride-request/${n.entity_id}`,
+    quote: `/admin/quote/${n.entity_id}`,
+    customer: `/admin/customer/${n.entity_id}`,
+    communication: "/admin/m/communications",
+  };
+  return adminHref(routes[n.entity_type]);
 }
 export function shouldAlert(
   n: StaffNotification,

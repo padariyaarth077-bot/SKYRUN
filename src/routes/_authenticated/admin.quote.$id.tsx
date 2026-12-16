@@ -1,12 +1,14 @@
+import { adminHref } from "@/lib/admin-routes";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { readAll } from "@/lib/admin-data";
+import { displayAdminReference, numberedAdminReference, readAll } from "@/lib/admin-data";
 import { quoteDraftSchema, quoteIsEditable } from "@/lib/quotes.shared";
 import { saveQuoteDraft } from "@/lib/quotes.functions";
 import { AdminShell, Panel, StatusBadge } from "@/components/admin-shell";
 import { QuoteDelivery } from "@/components/quote-delivery";
+import { firstRidePrice } from "@/lib/qr-ride";
 import type { Database } from "@/integrations/supabase/types";
 export const Route = createFileRoute("/_authenticated/admin/quote/$id")({
   validateSearch: (s: Record<string, unknown>): { rideRequestId?: string | undefined } => ({
@@ -102,7 +104,7 @@ function QuoteDetail() {
           setLinkedBooking(linked.data?.id ?? null);
         }
         setForm({
-          amount: q.amount.toFixed(2),
+          amount: (q.offer_base_amount ?? q.amount).toFixed(2),
           currency: q.currency,
           expiry: localTime(q.valid_until),
           notes: q.notes ?? "",
@@ -192,7 +194,18 @@ function QuoteDetail() {
     }
   };
   return (
-    <AdminShell title={quote ? `Quote ${quote.id.slice(0, 8)}` : "Prepare quote draft"}>
+    <AdminShell
+      title={
+        quote
+          ? (numberedAdminReference("QTE", quote.quote_number) ?? "Quote details")
+          : "Prepare quote draft"
+      }
+      subtitle={
+        ride
+          ? displayAdminReference(ride.request_number, "Linked enquiry", ride.staff_reference)
+          : undefined
+      }
+    >
       <Link to="/admin/m/$module" params={{ module: "quotes" }} className="underline">
         ← Quotes
       </Link>
@@ -255,7 +268,7 @@ function QuoteDetail() {
             <Panel title="Accepted booking">
               <a
                 className="block p-5 text-primary underline"
-                href={"/admin/booking/" + linkedBooking}
+                href={adminHref("/admin/booking/" + linkedBooking)}
               >
                 View booking, deposits and financial drafts
               </a>
@@ -284,7 +297,7 @@ function QuoteDetail() {
                   <label className="block">
                     Amount
                     <input
-                      aria-label="Quote amount"
+                      aria-label={ride.first_ride_offer_eligible ? "Quote amount before offer" : "Quote amount"}
                       required
                       inputMode="decimal"
                       value={form.amount}
@@ -293,6 +306,13 @@ function QuoteDetail() {
                       className="block rounded border p-2"
                     />
                   </label>
+                  {ride.first_ride_offer_eligible && (
+                    <p role="status">
+                      {firstRidePrice(form.amount)
+                        ? `10% offer · customer quote USD ${firstRidePrice(form.amount)?.total.toFixed(2)}`
+                        : "Enter the full fare in USD. The saved quote includes the 10% first-ride offer."}
+                    </p>
+                  )}
                   <label className="block">
                     Currency
                     <input
@@ -369,7 +389,7 @@ function QuoteDetail() {
                 onFrozenChange={setDeliveryLocked}
                 onStatusChanged={() => void load()}
                 unsavedChanges={
-                  Number(form.amount) !== quote.amount ||
+                  Number(form.amount) !== (quote.offer_base_amount ?? quote.amount) ||
                   form.currency !== quote.currency ||
                   form.notes !== (quote.notes ?? "") ||
                   new Date(form.expiry).getTime() !== new Date(quote.valid_until).getTime()

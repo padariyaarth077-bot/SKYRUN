@@ -14,6 +14,7 @@ export type Database = {
       regular_ride_approvals: {
         Row: {
           approved_amount: number | null;
+          offer_base_amount: number | null;
           availability_checked_at: string | null;
           availability_checked_by: string | null;
           availability_note: string | null;
@@ -118,6 +119,11 @@ export type Database = {
       };
 
       request_budgets: Row<{ subject_hash: string; scope: string; bucket: string; used: number }>;
+      communication_automation_rules: Row<{
+        kind: string;
+        enabled: boolean;
+        staff_id: string | null;
+      }>;
       notification_preferences: Row<{
         user_id: string;
         in_app: boolean;
@@ -257,6 +263,7 @@ export type Database = {
       }>;
       quote_deliveries: Row<{
         id: string;
+        premium_template: boolean;
         public_origin: string;
         message_text: string;
         is_test: boolean;
@@ -304,6 +311,7 @@ export type Database = {
       customers: Row<
         {
           id: string;
+          customer_number: number;
           business_unit_id: string;
           full_name: string;
           email: string | null;
@@ -330,6 +338,7 @@ export type Database = {
           business_unit_id: string;
           customer_id: string | null;
           lead_number: string;
+          staff_reference: string | null;
           submission_key: string | null;
           source: Database["public"]["Enums"]["lead_source"];
           status: Database["public"]["Enums"]["lead_status"];
@@ -400,6 +409,9 @@ export type Database = {
       }>;
       ride_requests: Row<{
         id: string;
+        intake_source: string | null;
+        coupon_code: string | null;
+        first_ride_offer_eligible: boolean | null;
         business_unit_id: string;
         lead_id: string | null;
         customer_id: string;
@@ -419,12 +431,14 @@ export type Database = {
         notes: string | null;
         status: Database["public"]["Enums"]["ride_request_status"];
         request_number: string;
+        staff_reference: string | null;
         submission_key: string | null;
         created_at: string;
         updated_at: string;
       }>;
       quotes: Row<{
         id: string;
+        quote_number: number;
         business_unit_id: string;
         ride_request_id: string;
         customer_id: string;
@@ -434,6 +448,7 @@ export type Database = {
         travel_date: string;
         pickup_time: string | null;
         amount: number;
+        offer_base_amount: number | null;
         currency: string;
         valid_until: string;
         status: Database["public"]["Enums"]["quote_status"];
@@ -450,6 +465,7 @@ export type Database = {
         quote_id: string | null;
         vehicle_category_id: string | null;
         booking_number: string;
+        staff_reference: string | null;
         pickup_location: string;
         dropoff_location: string;
         travel_date: string;
@@ -526,11 +542,34 @@ export type Database = {
           last_customer_message_id: string | null;
           unread: boolean;
           can_handle: boolean;
+          channel: string;
+          instagram_sender: string | null;
         };
         Relationships: [];
       };
     };
     Functions: {
+      ingest_synthetic_instagram_messages: { Args: { _messages: Json }; Returns: number };
+      instagram_staff_choices: {
+        Args: { _conversation_id: string; _kind: string; _query: string };
+        Returns: { id: string; label: string }[];
+      };
+      instagram_staff_action: {
+        Args: { _conversation_id: string; _operation: string; _action: string; _input: Json };
+        Returns: string;
+      };
+      save_staging_instagram_messages: {
+        Args: { _messages: Json };
+        Returns: number;
+      };
+      submit_first_ride_offer: {
+        Args: { _ride: Json; _subject?: string };
+        Returns: Json;
+      };
+      submit_qr_ride: {
+        Args: { _ride: Json; _subject?: string };
+        Returns: Json;
+      };
       submit_regular_ride: {
         Args: {
           _category: string;
@@ -586,7 +625,36 @@ export type Database = {
       };
       phase9_management_access: { Args: Record<PropertyKey, never>; Returns: boolean };
       phase9_budget: { Args: { _subject: string; _scope: string }; Returns: boolean };
-      phase8_snapshot: { Args: Record<string, never>; Returns: Json };
+      phase8_snapshot: { Args: { _include_sound_tone?: boolean }; Returns: Json };
+      phase10d_notification_unread: { Args: { _id: string }; Returns: undefined };
+      phase10f_device: {
+        Args: {
+          _user: string;
+          _session: string;
+          _operation: string;
+          _device?: string;
+          _endpoint?: string;
+          _p256dh?: string;
+          _auth?: string;
+          _label?: string;
+        };
+        Returns: Json;
+      };
+      phase10f_claim_push: { Args: { _lease: string }; Returns: Json };
+      phase10f_push_allowed: { Args: { _delivery: string; _lease: string }; Returns: boolean };
+      phase10f_finish_push: {
+        Args: { _delivery: string; _lease: string; _status: number };
+        Returns: boolean;
+      };
+      phase10f_open_notice: {
+        Args: { _user: string; _session: string; _id: string };
+        Returns: Json;
+      };
+      crm_email_rule: {
+        Args: { _kind: string; _enabled: boolean; _staff?: string };
+        Returns: undefined;
+      };
+      crm_held_resend: { Args: { _id: string; _operation: string }; Returns: undefined };
       phase8_user_action: {
         Args: {
           _action: string;
@@ -832,7 +900,14 @@ export type Database = {
     Enums: {
       app_role: "SUPER_ADMIN" | "ADMIN" | "DISPATCHER" | "MANAGER" | "CONTENT_MANAGER" | "SUPPORT";
       lead_source:
-        "CONTACT_FORM" | "RIDE_ENQUIRY" | "CHATBOT" | "PHONE" | "EMAIL" | "ADMIN" | "PARTNER";
+        | "CONTACT_FORM"
+        | "RIDE_ENQUIRY"
+        | "CHATBOT"
+        | "PHONE"
+        | "EMAIL"
+        | "ADMIN"
+        | "PARTNER"
+        | "INSTAGRAM";
       lead_status:
         | "NEW"
         | "REVIEWING"

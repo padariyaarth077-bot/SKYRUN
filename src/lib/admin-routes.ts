@@ -1,41 +1,113 @@
-/**
- * admin-routes.ts — Single source of truth for all private admin route paths.
- *
- * These paths are intentionally long and non-obvious to reduce casual discovery.
- * SECURITY NOTE: Obscurity is a supplementary measure only. Real access control
- * is enforced by the _authenticated layout guard (server-side Supabase auth +
- * ADMIN/SUPER_ADMIN role check) and by Supabase RLS on every table. Knowing these
- * paths does not grant access.
- *
- * How to rotate:
- *   node -e "const c=require('crypto'); console.log(c.randomBytes(16).toString('base64url'))"
- *   Update the two constants below and restart the dev server.
- *
- * Production:
- *   Override via environment variables VITE_ADMIN_LOGIN_PATH and VITE_ADMIN_DASH_PATH
- *   so the paths can be rotated without a code change.
- */
+const prefix = import.meta.env["VITE_ADMIN_PREFIX"] as string | undefined;
 
-// Login entry point — the only publicly reachable admin page.
-export const ADMIN_LOGIN_PATH = ((import.meta.env["VITE_ADMIN_LOGIN_PATH"] as string | undefined) ||
-  "/j1s30MRp_geRZtdPP860Rw") as "/j1s30MRp_geRZtdPP860Rw";
+// Internal file-route IDs stay stable. Router rewrites own the external URL.
+export const ADMIN_LOGIN_PATH = "/j1s30MRp_geRZtdPP860Rw" as const;
+export const AUTH_CALLBACK_ROUTE = "/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback";
 
-// Protected dashboard root — every /admin/* sub-route lives under this prefix.
-// The _authenticated layout is *pathless*, so the actual navigable root is /admin.
-export const ADMIN_DASH_PATH = ((import.meta.env["VITE_ADMIN_DASH_PATH"] as string | undefined) ||
-  "/3ZiG4lFP04tFD1Iv4Vv97g") as "/3ZiG4lFP04tFD1Iv4Vv97g";
+const under = (pathname: string, parent: string) =>
+  pathname === parent || pathname.startsWith(parent + "/");
 
-/**
- * Supabase auth redirect URLs — list these in your Supabase project's
- * Authentication → URL Configuration → Redirect URLs allowlist:
- *
- *   Development:  http://localhost:8080/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback
- *   Production:   https://yourdomain.com/3ZiG4lFP04tFD1Iv4Vv97g/auth/callback
- *
- * The dev server binds to port 8080 (enforced by @lovable.dev/vite-tanstack-config).
- * If you are running outside Lovable sandbox, the actual port shown in your
- * terminal is authoritative — use that value.
- *
- * NEVER use wildcards such as https://yourdomain.com/* in the allowlist.
- */
-export const AUTH_CALLBACK_PATH = `${ADMIN_DASH_PATH}/auth/callback` as const;
+export function isAdminRoute(pathname: string) {
+  return under(pathname, "/admin");
+}
+
+export function isRetiredAdminPath(pathname: string) {
+  let path: string;
+  try {
+    path = decodeURIComponent(pathname)
+      .replace(/\/{2,}/g, "/")
+      .toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    isAdminRoute(path) ||
+    under(path, ADMIN_LOGIN_PATH.toLowerCase()) ||
+    under(path, "/3zig4lfp04tfd1iv4v97g") ||
+    under(path, "/auth")
+  );
+}
+
+export function isPrivateAdminPath(pathname: string) {
+  return isRetiredAdminPath(pathname) || Boolean(prefix && under(pathname, prefix + "/admin"));
+}
+
+export function adminHref(internalPath: string) {
+  if (!prefix) return internalPath;
+  if (internalPath === AUTH_CALLBACK_ROUTE) return prefix + "/admin/auth/callback";
+  if (under(internalPath, ADMIN_LOGIN_PATH))
+    return prefix + "/admin/login" + internalPath.slice(ADMIN_LOGIN_PATH.length);
+  return isAdminRoute(internalPath.split(/[?#]/, 1)[0] ?? "")
+    ? prefix + internalPath
+    : internalPath;
+}
+
+export const ADMIN_DASH_PATH = adminHref("/admin");
+export const AUTH_CALLBACK_PATH = adminHref(AUTH_CALLBACK_ROUTE);
+
+const safeBack = new WeakMap<object, Map<string, boolean>>();
+
+export function rememberAdminBack(router: object, key: string, allowed: boolean) {
+  const entries = safeBack.get(router) ?? new Map<string, boolean>();
+  entries.set(key, allowed);
+  if (entries.size > 256) entries.delete(entries.keys().next().value!);
+  safeBack.set(router, entries);
+}
+
+export function hasAdminBack(router: object, key: string | undefined) {
+  return key !== undefined && safeBack.get(router)?.get(key) === true;
+}
+
+export function adminReturnTarget(value: unknown) {
+  if (typeof value !== "string" || value.length > 2048 || !value.startsWith("/admin/")) return null;
+  if (value.includes("\\") || Array.from(value).some((character) => character.charCodeAt(0) < 32))
+    return null;
+  const url = new URL(value, "http://admin.local");
+  if (!isAdminRoute(url.pathname) || /^\/admin\/(auth|login)(\/|$)/.test(url.pathname)) return null;
+  return url.pathname + url.search + url.hash;
+}
+
+export function adminParent(pathname: string, hasConversation: boolean) {
+  if (pathname.startsWith("/admin/leads/") && pathname !== "/admin/leads/") return "/admin/leads";
+  if (pathname.startsWith("/admin/customer/")) return "/admin/customers";
+  if (pathname.startsWith("/admin/booking/")) return "/admin/m/bookings";
+  if (pathname.startsWith("/admin/quote/")) return "/admin/m/quotes";
+  if (pathname.startsWith("/admin/ride-request/")) return "/admin/m/ride-requests";
+  if (pathname.startsWith("/admin/document/"))
+    return pathname.startsWith("/admin/document/invoice/")
+      ? "/admin/m/invoices"
+      : "/admin/m/receipts";
+  if (pathname === "/admin/chat-conversations" && hasConversation)
+    return "/admin/chat-conversations";
+  if (/^\/admin\/m\/(contact-messages|ride-enquiries)$/.test(pathname)) return "/admin/inbox";
+  if (pathname.startsWith("/admin/m/") && !/\/(ride-requests|notifications)\/?$/.test(pathname))
+    return "/admin";
+  if (pathname === "/admin/settings") return "/admin";
+  return null;
+}
+
+export const adminRewrite = {
+  input({ url }: { url: URL }) {
+    if (!prefix) return;
+    const root = prefix + "/admin";
+    if (under(url.pathname, root)) {
+      const path = url.pathname.slice(prefix.length);
+      url.pathname =
+        path === "/admin/auth/callback" || path === "/admin/auth/callback/"
+          ? AUTH_CALLBACK_ROUTE
+          : under(path, "/admin/login")
+            ? ADMIN_LOGIN_PATH + path.slice("/admin/login".length)
+            : path;
+      return url;
+    }
+    if (isRetiredAdminPath(url.pathname)) {
+      url.pathname = "/__skyrun_not_found";
+      return url;
+    }
+    return undefined;
+  },
+  output({ url }: { url: URL }) {
+    url.pathname = adminHref(url.pathname);
+    return url;
+  },
+};

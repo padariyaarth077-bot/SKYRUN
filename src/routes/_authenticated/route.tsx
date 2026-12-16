@@ -1,10 +1,10 @@
+import { adminHref, adminReturnTarget } from "@/lib/admin-routes";
 /**
  * _authenticated layout route — protects ALL /admin/* pages.
  *
  * Security model (defence-in-depth):
- *   1. Supabase `getUser()` — verifies a live, server-side session token.
- *      `getSession()` is intentionally NOT used here; it only reads the local
- *      storage cache and does not verify the JWT against Supabase's servers.
+ *   1. Supabase `getUser(token)` verifies the session with the auth server.
+ *      The local session only provides the token and candidate user ID.
  *   2. Role check — confirms the authenticated user has at least one valid
  *      staff role in `user_roles`. A row must exist; holding no role is denied.
  *   3. Both checks happen in `beforeLoad`, which runs before any component
@@ -18,8 +18,18 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { NotificationProvider } from "@/components/notification-context";
+import { AdminRealtimeProvider } from "@/components/admin-realtime";
 import { ADMIN_LOGIN_PATH } from "@/lib/admin-routes";
 import { managementPage } from "@/lib/admin-access";
+
+async function measureAuthStage<T>(name: string, run: () => PromiseLike<T>) {
+  const start = performance.now();
+  try {
+    return await run();
+  } finally {
+    performance.measure(`skyrun-auth:${name}`, { start });
+  }
+}
 
 // All roles that are permitted to access the admin portal.
 const ALLOWED_ROLES = [
@@ -32,30 +42,49 @@ const ALLOWED_ROLES = [
 ] as const;
 
 export const Route = createFileRoute("/_authenticated")({
+  head: () => ({
+    meta: [
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, viewport-fit=cover",
+      },
+    ],
+  }),
   // Must be client-side only — `getUser()` needs the browser session storage.
   ssr: false,
 
   beforeLoad: async ({ location }) => {
-    // `getUser()` makes a network request to Supabase to validate the JWT.
-    // This is the authoritative check; it cannot be spoofed by a modified
-    // local storage entry the way `getSession()` can.
-    const { data, error } = await supabase.auth.getUser();
+    const login = () => {
+      const next = adminReturnTarget(location.href);
+      return redirect({ to: ADMIN_LOGIN_PATH, search: next ? { next } : {} });
+    };
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+    if (sessionError || !session) throw login();
 
-    if (error || !data.user) {
-      throw redirect({ to: ADMIN_LOGIN_PATH });
-    }
+    // Both checks use the same token. The guard only trusts the verified identity.
+    const authorization = `Bearer ${session.access_token}`;
+    const [identity, staff, permission] = await Promise.all([
+      measureAuthStage("identity-validation", () => supabase.auth.getUser(session.access_token)),
+      measureAuthStage("role-authorization", () =>
+        supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", session.user.id)
+          .in("role", [...ALLOWED_ROLES])
+          .limit(1)
+          .setHeader("Authorization", authorization),
+      ),
+      managementPage(location.pathname)
+        ? supabase.rpc("phase9_management_access").setHeader("Authorization", authorization)
+        : null,
+    ]);
+    const user = identity.data.user;
+    if (identity.error || !user || user.id !== session.user.id) throw login();
 
-    // Verify the user holds at least one permitted role.
-    // We use .in() so the query is a single round-trip regardless of how many
-    // roles are in ALLOWED_ROLES. Limit 1 — we only need to know at least one exists.
-    const { data: roles, error: roleError } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", data.user.id)
-      .in("role", [...ALLOWED_ROLES])
-      .limit(1);
-
-    if (roleError || !roles?.length) {
+    if (staff.error || !staff.data?.length) {
       // Authenticated but not a staff member — sign out to avoid a confused
       // state, then redirect to login.
       await supabase.auth.signOut();
@@ -64,13 +93,9 @@ export const Route = createFileRoute("/_authenticated")({
       });
     }
 
-    if (managementPage(location.pathname)) {
-      const permission = await supabase.rpc("phase9_management_access");
-      if (permission.error || permission.data !== true)
-        throw new Error("Management access is required for this page. Check your role and retry.");
-    }
-    // Pass the verified user object to all child routes via context.
-    return { user: data.user };
+    if (permission && (permission.error || permission.data !== true))
+      throw new Error("Management access is required for this page. Check your role and retry.");
+    return { user };
   },
 
   component: AuthenticatedLayout,
@@ -80,7 +105,7 @@ export const Route = createFileRoute("/_authenticated")({
       <p role="alert">
         Check your staff permissions and connection, then retry. No records were changed.
       </p>
-      <a href="/admin" className="underline">
+      <a href={adminHref("/admin")} className="underline">
         Return to dashboard
       </a>
     </main>
@@ -90,8 +115,10 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext();
   return (
-    <NotificationProvider key={user.id} userId={user.id}>
-      <Outlet />
-    </NotificationProvider>
+    <AdminRealtimeProvider key={user.id} userId={user.id}>
+      <NotificationProvider userId={user.id}>
+        <Outlet />
+      </NotificationProvider>
+    </AdminRealtimeProvider>
   );
 }

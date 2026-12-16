@@ -3,9 +3,27 @@ import type { Database } from "@/integrations/supabase/types";
 
 type LeadStatus = Database["public"]["Enums"]["lead_status"];
 
+export const ADMIN_PAGE_SIZE = 5;
+
+export function numberedAdminReference(kind: "CUS" | "QTE", number?: number) {
+  return number == null ? null : `SKY-${kind}-${String(number).padStart(6, "0")}`;
+}
+
+export function displayAdminReference(
+  reference: string,
+  legacyLabel: string,
+  alias?: string | null,
+) {
+  const legacy =
+    /^(?:(?:SR|RQ|RR|RB|BK|BKG)-)?(?:[0-9a-f]{20,}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+  return alias ?? (legacy.test(reference) ? legacyLabel : reference);
+}
+
 export type Lead = {
   id: string;
+  customer_id: string | null;
   lead_number: string;
+  staff_reference: string | null;
   status: LeadStatus;
   priority: string;
   source: string;
@@ -35,8 +53,12 @@ export const LEAD_SOURCES = [
   "EMAIL",
   "ADMIN",
   "PARTNER",
+  "INSTAGRAM",
 ] as const;
 export function leadSourceLabel(source: string) {
+  if (source === "CONTACT_FORM") return "Website contact";
+  if (source === "CHATBOT") return "Website chat";
+  if (source === "INSTAGRAM") return "Instagram";
   return source === "RIDE_ENQUIRY" ? "Website" : source;
 }
 
@@ -66,7 +88,7 @@ export async function fetchLeads(): Promise<Lead[]> {
       supabase
         .from("leads")
         .select(
-          "id,lead_number,status,priority,source,subject,created_at,customers(full_name,email,phone)",
+          "id,customer_id,lead_number,staff_reference,status,priority,source,subject,created_at,customers(full_name,email,phone)",
         )
         .order("created_at", { ascending: false })
         .order("id")
