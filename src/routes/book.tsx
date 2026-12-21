@@ -4,7 +4,7 @@ import { BookingAside, BookingJourneyDemo, demoCoupon } from "@/components/booki
 import { BookingForm } from "@/components/skyrun-site";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { fleetSelection } from "@/lib/public-fleet";
-import { firstRideCoupon, firstRideOfferEnabled, qrRideSource } from "@/lib/qr-ride";
+import { firstRideOfferEnabled, isFirstRideCoupon, qrRideSource, type FirstRideCoupon } from "@/lib/qr-ride";
 import { publicSeo } from "@/lib/seo";
 import "@/booking-journey.css";
 
@@ -15,14 +15,15 @@ export const Route = createFileRoute("/book")({
     vehicle?: string;
     preview?: "journey" | "qr-admin";
     source?: typeof qrRideSource;
-    coupon?: typeof demoCoupon | typeof firstRideCoupon;
+    coupon?: typeof demoCoupon | FirstRideCoupon;
   } => {
     const selection = fleetSelection(search["vehicle"]);
     const preview = import.meta.env.DEV && search["preview"] === "journey";
+    const requestedCoupon = search["coupon"];
     const liveOffer =
       firstRideOfferEnabled &&
       search["source"] === qrRideSource &&
-      search["coupon"] === firstRideCoupon;
+      isFirstRideCoupon(requestedCoupon);
     const qrPreview =
       import.meta.env.DEV &&
       search["preview"] === "qr-admin" &&
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/book")({
       ...(preview && { preview: "journey" as const }),
       ...(preview && search["coupon"] === demoCoupon && { coupon: demoCoupon }),
       ...(qrPreview && { preview: "qr-admin" as const, source: qrRideSource, coupon: demoCoupon }),
-      ...(liveOffer && { source: qrRideSource, coupon: firstRideCoupon }),
+      ...(liveOffer && { source: qrRideSource, coupon: requestedCoupon }),
     };
   },
   head: () =>
@@ -56,7 +57,7 @@ function BookPage() {
     search.coupon === demoCoupon;
   const coupon = preview && search.coupon === demoCoupon ? demoCoupon : undefined;
   const liveOffer =
-    firstRideOfferEnabled && search.source === qrRideSource && search.coupon === firstRideCoupon;
+    firstRideOfferEnabled && search.source === qrRideSource && isFirstRideCoupon(search.coupon);
   const selection = fleetSelection(vehicle);
   return (
     <div className="public-site booking-journey-page">
@@ -104,9 +105,9 @@ function BookPage() {
             />
           ) : (
             <BookingForm
-              key={qrPreview || liveOffer ? "connect-qr/" + (vehicle ?? "") : vehicle}
+              key={qrPreview || liveOffer ? (search.coupon ?? "connect-qr") + "/" + (vehicle ?? "") : vehicle}
               initialVehicle={vehicle ?? (qrPreview ? "Regular Sedan" : "")}
-              initialCoupon={qrPreview ? demoCoupon : liveOffer ? firstRideCoupon : undefined}
+              initialCoupon={qrPreview ? demoCoupon : liveOffer ? search.coupon : undefined}
               guided
               qrPreview={qrPreview}
               liveOffer={liveOffer}

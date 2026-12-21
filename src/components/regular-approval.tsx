@@ -1,6 +1,6 @@
 import { ADMIN_PAGE_SIZE, displayAdminReference } from "@/lib/admin-data";
 import { useAdminRefresh } from "@/components/admin-realtime";
-import { firstRidePrice } from "@/lib/qr-ride";
+import { firstRideDiscountPercent, firstRidePrice } from "@/lib/qr-ride";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -120,10 +120,12 @@ export function RegularRequests() {
 export function RegularApproval({
   requestId,
   firstRideEligible = false,
+  firstRideCode,
   onSaved,
 }: {
   requestId: string;
   firstRideEligible?: boolean;
+  firstRideCode?: string | null;
   onSaved: () => void;
 }) {
   const [row, setRow] = useState<Approval | null>(null),
@@ -342,9 +344,9 @@ export function RegularApproval({
             </label>
             {firstRideEligible && (
               <p role="status">
-                {firstRidePrice(amount)
-                  ? `10% offer · customer fare USD ${firstRidePrice(amount)?.total.toFixed(2)}`
-                  : "Enter the full fare. Approval applies the 10% first-ride offer."}
+                {firstRidePrice(amount, firstRideCode)
+                  ? `${firstRideDiscountPercent(firstRideCode)}% offer · customer fare USD ${firstRidePrice(amount, firstRideCode)?.total.toFixed(2)}`
+                  : `Enter the full fare. Approval applies the ${firstRideDiscountPercent(firstRideCode)}% first-ride offer.`}
               </p>
             )}
             <label>

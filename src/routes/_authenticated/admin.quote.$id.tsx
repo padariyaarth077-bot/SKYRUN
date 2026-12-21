@@ -8,7 +8,7 @@ import { quoteDraftSchema, quoteIsEditable } from "@/lib/quotes.shared";
 import { saveQuoteDraft } from "@/lib/quotes.functions";
 import { AdminShell, Panel, StatusBadge } from "@/components/admin-shell";
 import { QuoteDelivery } from "@/components/quote-delivery";
-import { firstRidePrice } from "@/lib/qr-ride";
+import { firstRideDiscountPercent, firstRidePrice } from "@/lib/qr-ride";
 import type { Database } from "@/integrations/supabase/types";
 export const Route = createFileRoute("/_authenticated/admin/quote/$id")({
   validateSearch: (s: Record<string, unknown>): { rideRequestId?: string | undefined } => ({
@@ -308,9 +308,9 @@ function QuoteDetail() {
                   </label>
                   {ride.first_ride_offer_eligible && (
                     <p role="status">
-                      {firstRidePrice(form.amount)
-                        ? `10% offer · customer quote USD ${firstRidePrice(form.amount)?.total.toFixed(2)}`
-                        : "Enter the full fare in USD. The saved quote includes the 10% first-ride offer."}
+                      {firstRidePrice(form.amount, ride.coupon_code)
+                        ? `${firstRideDiscountPercent(ride.coupon_code)}% offer · customer quote USD ${firstRidePrice(form.amount, ride.coupon_code)?.total.toFixed(2)}`
+                        : `Enter the full fare in USD. The saved quote includes the ${firstRideDiscountPercent(ride.coupon_code)}% first-ride offer.`}
                     </p>
                   )}
                   <label className="block">

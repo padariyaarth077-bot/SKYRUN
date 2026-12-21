@@ -12,7 +12,7 @@ import { submitRideEnquiry } from "@/lib/leads.functions";
 import { BookingPlaceInput } from "@/components/booking-place-input";
 import { submitRegularRide } from "@/lib/regular-booking.functions";
 import { submitQrRide } from "@/lib/qr-ride.functions";
-import { firstRideCoupon, qrRideCoupon, qrRideSource } from "@/lib/qr-ride";
+import { isFirstRideCoupon, qrRideCoupon, qrRideSource } from "@/lib/qr-ride";
 import { regularCode, regularRideSchema } from "@/lib/regular-booking.shared";
 import { chicagoToday, rideEnquirySchema } from "@/lib/ride-enquiry.shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -226,7 +226,7 @@ export function BookingForm({
     setStatus("Sending…");
     const categoryCode = regularCode(String(values.get("vehicle") ?? ""));
     const offerRequested = qrPreview || (liveOffer && qrCouponApplied);
-    const qr = { source: qrRideSource, coupon: liveOffer ? firstRideCoupon : qrRideCoupon };
+    const qr = { source: qrRideSource, coupon: liveOffer && isFirstRideCoupon(initialCoupon) ? initialCoupon : qrRideCoupon };
     let request: Promise<{ ok: boolean; reference: string }>;
     if (categoryCode) {
       const { vehiclePreference: _preference, ...trip } = parsed.data;

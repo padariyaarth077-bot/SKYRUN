@@ -135,6 +135,7 @@ function RideDetail() {
           <RegularApproval
             requestId={id}
             firstRideEligible={ride.first_ride_offer_eligible === true}
+            firstRideCode={ride.coupon_code}
             onSaved={load}
           />
         </>

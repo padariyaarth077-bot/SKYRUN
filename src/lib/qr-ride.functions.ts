@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { firstRideCoupon, qrRideCoupon, qrRideSource } from "@/lib/qr-ride";
+import { firstRideCoupon, isFirstRideCoupon, legacyFirstRideCoupon, qrRideCoupon, qrRideSource } from "@/lib/qr-ride";
 import { regularRideSchema } from "@/lib/regular-booking.shared";
 import { rideEnquirySchema, rideEnquirySubject } from "@/lib/ride-enquiry.shared";
 
@@ -8,13 +8,13 @@ const qrRideSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("regular"),
     source: z.literal(qrRideSource),
-    coupon: z.enum([qrRideCoupon, firstRideCoupon]),
+    coupon: z.enum([qrRideCoupon, firstRideCoupon, legacyFirstRideCoupon]),
     ride: regularRideSchema,
   }),
   z.object({
     kind: z.literal("enquiry"),
     source: z.literal(qrRideSource),
-    coupon: z.enum([qrRideCoupon, firstRideCoupon]),
+    coupon: z.enum([qrRideCoupon, firstRideCoupon, legacyFirstRideCoupon]),
     ride: rideEnquirySchema,
   }),
 ]);
@@ -22,7 +22,7 @@ const qrRideSchema = z.discriminatedUnion("kind", [
 export const submitQrRide = createServerFn({ method: "POST" })
   .validator((input: unknown) => qrRideSchema.parse(input))
   .handler(async ({ data }) => {
-    const live = data.coupon === firstRideCoupon;
+    const live = isFirstRideCoupon(data.coupon);
     const localDemo =
       import.meta.env.DEV &&
       process.env["SKYRUN_RELEASE_ENV"] === "local" &&
@@ -38,7 +38,7 @@ export const submitQrRide = createServerFn({ method: "POST" })
     await enforcePublicBudget("ride");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.rpc(live ? "submit_first_ride_offer" : "submit_qr_ride", {
-      _ride: { ...data.ride, email: data.ride.email.toLowerCase() },
+      _ride: { ...data.ride, email: data.ride.email.toLowerCase(), ...(live && { coupon: data.coupon }) },
       ...(data.kind === "enquiry" && { _subject: rideEnquirySubject(data.ride) }),
     });
     const response = z.object({ reference: z.string().min(1) }).safeParse(result.data);

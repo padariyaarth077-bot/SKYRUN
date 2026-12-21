@@ -11,7 +11,7 @@ import {
   Ticket,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { firstRideCoupon, qrRideCoupon } from "@/lib/qr-ride";
+import { firstRideCoupon, firstRideDiscountPercent, isFirstRideCoupon, qrRideCoupon } from "@/lib/qr-ride";
 
 export const bookingSteps = ["Route", "Ride details", "Contact", "Review"] as const;
 export const demoCoupon = qrRideCoupon;
@@ -138,8 +138,11 @@ export function BookingReview({
   const [coupon, setCoupon] = useState(initialCoupon);
   const [couponResult, setCouponResult] = useState<"empty" | "invalid" | "applied">("empty");
 
+  const offerCode = isFirstRideCoupon(initialCoupon) ? initialCoupon : firstRideCoupon;
+  const discountPercent = firstRideDiscountPercent(offerCode);
+
   function applyCoupon() {
-    const applied = coupon.trim().toUpperCase() === (liveOffer ? firstRideCoupon : demoCoupon);
+    const applied = coupon.trim().toUpperCase() === (liveOffer ? offerCode : demoCoupon);
     setCouponResult(applied ? "applied" : "invalid");
     onCouponApply?.(applied);
   }
@@ -200,10 +203,10 @@ export function BookingReview({
           <p id="journey-coupon-message" role="status" data-result={couponResult}>
             {liveOffer
               ? couponResult === "applied"
-                ? "First-ride code added. SkyRun checks eligibility and confirms your final fare."
+                ? `${discountPercent}% first-ride offer requested. SkyRun checks eligibility and confirms your final fare.`
                 : couponResult === "invalid"
-                  ? "That code didn’t match. Enter SKYRUNFIRST10."
-                  : "Apply SKYRUNFIRST10 to request 10% off your eligible first ride."
+                  ? `That code didn’t match. Try ${offerCode}.`
+                  : `Apply ${offerCode} to request ${discountPercent}% off your eligible first ride.`
               : couponResult === "applied"
               ? onCouponApply ? "DEMO10 applied to the sample fare. SkyRun reviews the final price." : "DEMO10 applied. You saved 10%."
               : couponResult === "invalid"

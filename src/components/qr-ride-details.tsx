@@ -1,4 +1,4 @@
-import { firstRideCoupon, qrRideSource } from "@/lib/qr-ride";
+import { firstRideDiscountPercent, isFirstRideCoupon, qrRideSource } from "@/lib/qr-ride";
 
 export function QrRideDetails({
   source,
@@ -20,10 +20,10 @@ export function QrRideDetails({
         <dt className="font-semibold">Coupon requested</dt>
         <dd>
           <code>{coupon}</code> ·{" "}
-          {coupon !== firstRideCoupon
+          {!isFirstRideCoupon(coupon)
             ? "Sample first-ride offer"
             : eligible
-              ? "Eligible for 10% off at review"
+              ? `Eligible for ${firstRideDiscountPercent(coupon)}% off at review`
               : "First-ride offer unavailable"}
         </dd>
       </div>
