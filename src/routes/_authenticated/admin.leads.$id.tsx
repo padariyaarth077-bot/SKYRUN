@@ -232,6 +232,7 @@ function LeadDetail() {
                 source={ride.intake_source}
                 coupon={ride.coupon_code}
                 eligible={ride.first_ride_offer_eligible}
+                emailVerified={"offer_email_verified_at" in ride && typeof ride.offer_email_verified_at === "string"}
               />
               <p className="whitespace-pre-wrap">{ride.notes}</p>
             </div>

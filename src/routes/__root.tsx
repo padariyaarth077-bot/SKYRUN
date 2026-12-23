@@ -1,10 +1,13 @@
 import { organizationJsonLd } from "@/lib/seo";
+import { ADMIN_LOGIN_PATH, isAdminRoute } from "@/lib/admin-routes";
+import { appleIcon, pwaPath, pwaRelease } from "@/lib/admin-pwa";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -126,7 +129,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         type: "image/png",
         sizes: "512x512",
       },
-      { rel: "apple-touch-icon", href: "/branding/skyrun-logo-header.png", sizes: "512x512" },
     ],
   }),
   shellComponent: RootShell,
@@ -136,10 +138,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const adminPwa = useRouterState({
+    select: ({ location: { pathname } }) =>
+      pwaRelease.enabled &&
+      (isAdminRoute(pathname) || pathname === ADMIN_LOGIN_PATH || pathname.startsWith(ADMIN_LOGIN_PATH + "/")),
+  });
   return (
     <html lang="en">
       <head>
         <HeadContent />
+        <link rel="apple-touch-icon" href={adminPwa ? appleIcon : "/branding/skyrun-logo-header.png"} />
+        {adminPwa && <link rel="manifest" href={pwaPath + "/manifest.webmanifest"} />}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

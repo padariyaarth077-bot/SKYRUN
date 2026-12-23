@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { secureResponse } from "./lib/security-headers";
+import { adminPwaResponse } from "./lib/admin-pwa.server";
 import { bookingPlaceSuggestions } from "./lib/booking-places.server";
 
 type ServerEntry = {
@@ -51,6 +52,8 @@ export default {
     try {
       if (new URL(request.url).pathname === "/api/booking/places")
         return secureResponse(request, await bookingPlaceSuggestions(request));
+      const pwa = await adminPwaResponse(request, new URL(request.url));
+      if (pwa) return secureResponse(request, pwa);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return secureResponse(request, await normalizeCatastrophicSsrResponse(response));

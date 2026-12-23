@@ -62,7 +62,7 @@ export default defineConfig({
       "import.meta.env.VITE_SKYRUN_STAGING": JSON.stringify(staging),
       "import.meta.env.VITE_ADMIN_PWA": JSON.stringify(
         releaseEnvironment === "local" ||
-          (releaseEnvironment === "staging" && process.env["SKYRUN_ENABLE_ADMIN_PWA"] === "1"),
+          (releaseEnvironment !== "local" && process.env["SKYRUN_ENABLE_ADMIN_PWA"] === "1"),
       ),
       "import.meta.env.VITE_PWA_BUILD": JSON.stringify(pwaBuild),
       "import.meta.env.VITE_PWA_MIN_BUILD": JSON.stringify(pwaMinimum),

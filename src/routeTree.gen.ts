@@ -41,6 +41,7 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminChatConversationsRouteImport } from './routes/_authenticated/admin.chat-conversations'
 import { Route as AuthenticatedAdminCustomersRouteImport } from './routes/_authenticated/admin.customers'
 import { Route as AuthenticatedAdminInboxRouteImport } from './routes/_authenticated/admin.inbox'
+import { Route as AuthenticatedAdminPwaOpenRouteImport } from './routes/_authenticated/admin.pwa-open'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as ApiInternalCommunicationsRouteImport } from './routes/api.internal.communications'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api.webhooks.resend'
@@ -217,6 +218,12 @@ const AuthenticatedAdminInboxRoute = AuthenticatedAdminInboxRouteImport.update({
   path: '/admin/inbox',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminPwaOpenRoute =
+  AuthenticatedAdminPwaOpenRouteImport.update({
+    id: '/admin/pwa-open',
+    path: '/admin/pwa-open',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminSettingsRoute =
   AuthenticatedAdminSettingsRouteImport.update({
     id: '/admin/settings',
@@ -314,6 +321,7 @@ export interface FileRoutesByFullPath {
   '/admin/chat-conversations': typeof AuthenticatedAdminChatConversationsRoute
   '/admin/customers': typeof AuthenticatedAdminCustomersRoute
   '/admin/inbox': typeof AuthenticatedAdminInboxRoute
+  '/admin/pwa-open': typeof AuthenticatedAdminPwaOpenRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/internal/communications': typeof ApiInternalCommunicationsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -357,6 +365,7 @@ export interface FileRoutesByTo {
   '/admin/chat-conversations': typeof AuthenticatedAdminChatConversationsRoute
   '/admin/customers': typeof AuthenticatedAdminCustomersRoute
   '/admin/inbox': typeof AuthenticatedAdminInboxRoute
+  '/admin/pwa-open': typeof AuthenticatedAdminPwaOpenRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/internal/communications': typeof ApiInternalCommunicationsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -403,6 +412,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/chat-conversations': typeof AuthenticatedAdminChatConversationsRoute
   '/_authenticated/admin/customers': typeof AuthenticatedAdminCustomersRoute
   '/_authenticated/admin/inbox': typeof AuthenticatedAdminInboxRoute
+  '/_authenticated/admin/pwa-open': typeof AuthenticatedAdminPwaOpenRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/api/internal/communications': typeof ApiInternalCommunicationsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
@@ -449,6 +459,7 @@ export interface FileRouteTypes {
     | '/admin/chat-conversations'
     | '/admin/customers'
     | '/admin/inbox'
+    | '/admin/pwa-open'
     | '/admin/settings'
     | '/api/internal/communications'
     | '/api/webhooks/resend'
@@ -492,6 +503,7 @@ export interface FileRouteTypes {
     | '/admin/chat-conversations'
     | '/admin/customers'
     | '/admin/inbox'
+    | '/admin/pwa-open'
     | '/admin/settings'
     | '/api/internal/communications'
     | '/api/webhooks/resend'
@@ -537,6 +549,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/chat-conversations'
     | '/_authenticated/admin/customers'
     | '/_authenticated/admin/inbox'
+    | '/_authenticated/admin/pwa-open'
     | '/_authenticated/admin/settings'
     | '/api/internal/communications'
     | '/api/webhooks/resend'
@@ -808,6 +821,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminInboxRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/pwa-open': {
+      id: '/_authenticated/admin/pwa-open'
+      path: '/admin/pwa-open'
+      fullPath: '/admin/pwa-open'
+      preLoaderRoute: typeof AuthenticatedAdminPwaOpenRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/settings': {
       id: '/_authenticated/admin/settings'
       path: '/admin/settings'
@@ -892,6 +912,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminChatConversationsRoute: typeof AuthenticatedAdminChatConversationsRoute
   AuthenticatedAdminCustomersRoute: typeof AuthenticatedAdminCustomersRoute
   AuthenticatedAdminInboxRoute: typeof AuthenticatedAdminInboxRoute
+  AuthenticatedAdminPwaOpenRoute: typeof AuthenticatedAdminPwaOpenRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminBookingIdRoute: typeof AuthenticatedAdminBookingIdRoute
@@ -909,6 +930,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedAdminChatConversationsRoute,
   AuthenticatedAdminCustomersRoute: AuthenticatedAdminCustomersRoute,
   AuthenticatedAdminInboxRoute: AuthenticatedAdminInboxRoute,
+  AuthenticatedAdminPwaOpenRoute: AuthenticatedAdminPwaOpenRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminBookingIdRoute: AuthenticatedAdminBookingIdRoute,

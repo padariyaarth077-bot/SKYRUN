@@ -1,3 +1,5 @@
+import { pwaRelease } from "@/lib/admin-pwa";
+import { revokeCurrentPush } from "@/lib/admin-pwa-client";
 import { OFFICIAL_LOGO } from "@/lib/branding";
 import { AdminPageHeader } from "@/components/admin-page-header";
 import { useAdminConnection } from "@/components/admin-realtime";
@@ -239,8 +241,10 @@ export function AdminShell({
     setQ(typeof routeQuery === "string" ? routeQuery : "");
   }, [location.pathname, location.search]);
   const signOut = async () => {
+    if (pwaRelease.enabled) await revokeCurrentPush();
     await supabase.auth.signOut();
-    navigate({ to: ADMIN_LOGIN_PATH, replace: true });
+    if (pwaRelease.enabled) window.location.replace(adminHref(ADMIN_LOGIN_PATH));
+    else navigate({ to: ADMIN_LOGIN_PATH, replace: true });
   };
   return (
     <div className="admin min-h-screen bg-background text-foreground">

@@ -1,13 +1,15 @@
-import { firstRideDiscountPercent, isFirstRideCoupon, qrRideSource } from "@/lib/qr-ride";
+import { firstRideCoupon, firstRideDiscountPercent, isFirstRideCoupon, qrRideSource } from "@/lib/qr-ride";
 
 export function QrRideDetails({
   source,
   coupon,
   eligible,
+  emailVerified,
 }: {
   source: string | null;
   coupon: string | null;
   eligible?: boolean | null;
+  emailVerified?: boolean;
 }) {
   if (source !== qrRideSource || !coupon) return null;
   return (
@@ -27,6 +29,12 @@ export function QrRideDetails({
               : "First-ride offer unavailable"}
         </dd>
       </div>
+      {coupon === firstRideCoupon && (
+        <div>
+          <dt className="font-semibold">Offer email verification</dt>
+          <dd>{emailVerified ? "Verified email" : "No verification recorded"}</dd>
+        </div>
+      )}
     </dl>
   );
 }

@@ -37,11 +37,50 @@ export const submitQrRide = createServerFn({ method: "POST" })
     const { enforcePublicBudget } = await import("@/lib/public-budget.server");
     await enforcePublicBudget("ride");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const email = data.ride.email.trim().toLowerCase();
+    let verifiedOfferAccount: string | undefined;
+    if (data.coupon === firstRideCoupon) {
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      const token = getRequestHeader("x-skyrun-offer-session");
+      if (!token) return { ok: false, reference: "", emailVerificationRequired: true } as const;
+      // An older password session may predate required email confirmation.
+      const { data: signedIdentity } = await supabaseAdmin.auth.getClaims(token);
+      const now = Math.floor(Date.now() / 1000);
+      if (
+        signedIdentity?.claims.email?.toLowerCase() !== email ||
+        !signedIdentity.claims.amr?.some(
+          (entry) =>
+            typeof entry !== "string" && entry.method === "otp" && entry.timestamp >= now - 1800,
+        )
+      ) {
+        return { ok: false, reference: "", emailVerificationRequired: true } as const;
+      }
+      const { data: identity, error } = await supabaseAdmin.auth.getUser(token);
+      if (error?.status === 429 || (error?.status ?? 0) >= 500) {
+        throw new Error("Could not verify your offer email. Please try again.");
+      }
+      const user = identity.user;
+      if (error || !user?.email_confirmed_at || user.is_anonymous || user.email?.toLowerCase() !== email) {
+        return { ok: false, reference: "", emailVerificationRequired: true } as const;
+      }
+      // The Auth OTP method can also represent phone sign-in when that provider is enabled.
+      const { requireEmailConfirmation } = await import("@/lib/offer-auth.server");
+      await requireEmailConfirmation();
+      verifiedOfferAccount = user.id;
+    }
     const result = await supabaseAdmin.rpc(live ? "submit_first_ride_offer" : "submit_qr_ride", {
-      _ride: { ...data.ride, email: data.ride.email.toLowerCase(), ...(live && { coupon: data.coupon }) },
+      _ride: {
+        ...data.ride,
+        email,
+        ...(live && { coupon: data.coupon }),
+        ...(verifiedOfferAccount && { verifiedOfferAccount }),
+      },
       ...(data.kind === "enquiry" && { _subject: rideEnquirySubject(data.ride) }),
     });
-    const response = z.object({ reference: z.string().min(1) }).safeParse(result.data);
+    const response = z.object({
+      reference: z.string().min(1),
+      offerEligible: z.boolean().optional(),
+    }).safeParse(result.data);
     if (result.error || !response.success) {
       const { logSubmissionFailure } = await import("@/lib/submission-diagnostics.server");
       logSubmissionFailure(
@@ -51,5 +90,9 @@ export const submitQrRide = createServerFn({ method: "POST" })
       );
       throw new Error("Could not save the QR ride request.");
     }
-    return { ok: true, reference: response.data.reference };
+    return {
+      ok: true,
+      reference: response.data.reference,
+      offerEligible: response.data.offerEligible,
+    } as const;
   });

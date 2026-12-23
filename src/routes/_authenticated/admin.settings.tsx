@@ -1,3 +1,4 @@
+import { AdminPwaSettings } from "@/components/admin-pwa";
 import { NotificationSettings } from "@/components/notifications";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -111,6 +112,7 @@ function Settings() {
         <DocumentSettings />
         <div className="mt-6">
           <NotificationSettings />
+          <AdminPwaSettings userId={user.id} />
         </div>
       </div>
     </AdminShell>

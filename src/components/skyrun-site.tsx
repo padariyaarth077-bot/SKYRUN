@@ -10,12 +10,13 @@ import {
 import { ChatWidget } from "@/components/chat-widget";
 import { submitRideEnquiry } from "@/lib/leads.functions";
 import { BookingPlaceInput } from "@/components/booking-place-input";
+import { FirstRideEmailVerification } from "@/components/first-ride-email-verification";
 import { submitRegularRide } from "@/lib/regular-booking.functions";
 import { submitQrRide } from "@/lib/qr-ride.functions";
-import { isFirstRideCoupon, qrRideCoupon, qrRideSource } from "@/lib/qr-ride";
+import { firstRideCoupon, isFirstRideCoupon, qrRideCoupon, qrRideSource } from "@/lib/qr-ride";
 import { regularCode, regularRideSchema } from "@/lib/regular-booking.shared";
 import { chicagoToday, rideEnquirySchema } from "@/lib/ride-enquiry.shared";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -98,12 +99,18 @@ export function BookingForm({
   const [interactive, setInteractive] = useState(false);
   const [qrCouponApplied, setQrCouponApplied] = useState(false);
   const [review, setReview] = useState<BookingReviewSection[]>([]);
+  const [reviewEmail, setReviewEmail] = useState("");
+  const [offerProof, setOfferProof] = useState<{ email: string; token: string }>();
   const formRef = useRef<HTMLFormElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const [selectedVehicle, setSelectedVehicle] = useState(initialVehicle);
   const [submitting, setSubmitting] = useState(false);
   const submissionKey = useRef<string | null>(null);
   const inFlight = useRef(false);
+  const emailRequiredForOffer = liveOffer && initialCoupon === firstRideCoupon;
+  const rememberOfferProof = useCallback((email: string, token: string) => {
+    setOfferProof({ email, token });
+  }, []);
 
   useEffect(() => setInteractive(true), []);
 
@@ -166,7 +173,12 @@ export function BookingForm({
       for (const field of fields) {
         if (!field.reportValidity()) return;
       }
-      if (step === 2) setReview(reviewBooking(values));
+      if (step === 2) {
+        setReview(reviewBooking(values));
+        const email = String(values.get("email") ?? "").trim().toLowerCase();
+        setReviewEmail(email);
+        setOfferProof((proof) => proof?.email === email ? proof : undefined);
+      }
       changeStep(step + 1);
       return;
     }
@@ -221,13 +233,25 @@ export function BookingForm({
       );
       return;
     }
+    const offerRequested = qrPreview || (liveOffer && qrCouponApplied);
+    const email = parsed.data.email.trim().toLowerCase();
+    const offerToken = offerProof?.email === email ? offerProof.token : undefined;
+    if (offerRequested && emailRequiredForOffer && !offerToken) {
+      setStatus("Verify your email to request 20% off, or continue without the offer.");
+      return;
+    }
+    const offerHeaders = offerToken ? { headers: { "X-Skyrun-Offer-Session": offerToken } } : {};
     inFlight.current = true;
     setSubmitting(true);
     setStatus("Sending…");
     const categoryCode = regularCode(String(values.get("vehicle") ?? ""));
-    const offerRequested = qrPreview || (liveOffer && qrCouponApplied);
     const qr = { source: qrRideSource, coupon: liveOffer && isFirstRideCoupon(initialCoupon) ? initialCoupon : qrRideCoupon };
-    let request: Promise<{ ok: boolean; reference: string }>;
+    let request: Promise<{
+      ok: boolean;
+      reference: string;
+      offerEligible?: boolean | undefined;
+      emailVerificationRequired?: boolean;
+    }>;
     if (categoryCode) {
       const { vehiclePreference: _preference, ...trip } = parsed.data;
       const regular = regularRideSchema.safeParse({
@@ -251,17 +275,22 @@ export function BookingForm({
       request = demo
         ? Promise.resolve({ ok: true, reference: "SKY-DEMO-0" + demo.ride })
         : offerRequested
-          ? submitQrRide({ data: { ...qr, kind: "regular", ride: regular.data } })
+          ? submitQrRide({ data: { ...qr, kind: "regular", ride: regular.data }, ...offerHeaders })
           : submitRegularRide({ data: regular.data });
     } else {
       request = demo
         ? Promise.resolve({ ok: true, reference: "SKY-DEMO-0" + demo.ride })
         : offerRequested
-          ? submitQrRide({ data: { ...qr, kind: "enquiry", ride: parsed.data } })
+          ? submitQrRide({ data: { ...qr, kind: "enquiry", ride: parsed.data }, ...offerHeaders })
           : submitRideEnquiry({ data: parsed.data });
     }
     request
       .then((r) => {
+        if (r.emailVerificationRequired) {
+          setOfferProof(undefined);
+          setStatus("Verify the email on this booking to request the offer.");
+          return;
+        }
         if (!r.ok || !r.reference) throw new Error("Missing confirmation");
         setStatus("");
         const summary = {
@@ -272,6 +301,7 @@ export function BookingForm({
           time: displayTime(parsed.data.pickupTime),
           passengers: String(parsed.data.passengerCount),
           vehicle: parsed.data.vehiclePreference || "No preference",
+          offerUnavailable: r.offerEligible === false,
         };
         if (demo) demo.onRequest(summary);
         else {
@@ -280,6 +310,7 @@ export function BookingForm({
         }
         submissionKey.current = null;
         setQrCouponApplied(false);
+        setOfferProof(undefined);
         form.reset();
         setSelectedVehicle(initialVehicle);
       })
@@ -313,6 +344,12 @@ export function BookingForm({
           Thank you for choosing Skyrun Limo. Our team will review your request and contact you with
           the next steps.
         </p>
+        {confirmation.offerUnavailable && (
+          <p className="booking-confirmation-note">
+            The 20% first-ride discount is unavailable for this request. The SkyRun team will review
+            your trip at the regular rate.
+          </p>
+        )}
         <div className="booking-confirmation-summary">
           <p>
             <strong>Enquiry reference</strong>
@@ -721,6 +758,14 @@ export function BookingForm({
             initialCoupon={initialCoupon}
             onCouponApply={qrPreview || liveOffer ? setQrCouponApplied : undefined}
             liveOffer={liveOffer}
+            emailVerification={emailRequiredForOffer && reviewEmail ? (
+              <FirstRideEmailVerification
+                key={reviewEmail}
+                email={reviewEmail}
+                verified={offerProof?.email === reviewEmail}
+                onVerified={rememberOfferProof}
+              />
+            ) : null}
           />
         </section>
       )}

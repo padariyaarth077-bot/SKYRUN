@@ -25,6 +25,7 @@ export type RideRequestSummary = {
   time: string;
   passengers: string;
   vehicle: string;
+  offerUnavailable?: boolean;
 };
 
 export type BookingDemo = {
@@ -127,6 +128,7 @@ export function BookingReview({
   initialCoupon = "",
   onCouponApply,
   liveOffer = false,
+  emailVerification,
 }: {
   sections: BookingReviewSection[];
   onEdit: (step: number) => void;
@@ -134,6 +136,7 @@ export function BookingReview({
   initialCoupon?: string | undefined;
   onCouponApply?: ((applied: boolean) => void) | undefined;
   liveOffer?: boolean;
+  emailVerification?: ReactNode;
 }) {
   const [coupon, setCoupon] = useState(initialCoupon);
   const [couponResult, setCouponResult] = useState<"empty" | "invalid" | "applied">("empty");
@@ -203,16 +206,34 @@ export function BookingReview({
           <p id="journey-coupon-message" role="status" data-result={couponResult}>
             {liveOffer
               ? couponResult === "applied"
-                ? `${discountPercent}% first-ride offer requested. SkyRun checks eligibility and confirms your final fare.`
+                ? emailVerification
+                  ? "20% first-ride offer"
+                  : `${discountPercent}% first-ride offer requested. SkyRun checks eligibility and confirms your final fare.`
                 : couponResult === "invalid"
                   ? `That code didn’t match. Try ${offerCode}.`
                   : `Apply ${offerCode} to request ${discountPercent}% off your eligible first ride.`
               : couponResult === "applied"
               ? onCouponApply ? "DEMO10 applied to the sample fare. SkyRun reviews the final price." : "DEMO10 applied. You saved 10%."
               : couponResult === "invalid"
-                ? "That code didn’t match. Try DEMO10."
-                : "Use DEMO10 to try the first-ride discount."}
+                ? `That code didn’t match. Try ${demoCoupon}.`
+                : `Use ${demoCoupon} to try the first-ride discount.`}
           </p>
+          {couponResult === "applied" && emailVerification && (
+            <>
+              {emailVerification}
+              <button
+                className="journey-text-button journey-remove-offer"
+                type="button"
+                onClick={() => {
+                  setCoupon("");
+                  setCouponResult("empty");
+                  onCouponApply?.(false);
+                }}
+              >
+                Continue without the offer
+              </button>
+            </>
+          )}
         </div>
       )}
 

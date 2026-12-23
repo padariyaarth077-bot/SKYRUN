@@ -1,3 +1,4 @@
+import { AdminPwaProvider } from "@/components/admin-pwa";
 import { adminHref, adminReturnTarget } from "@/lib/admin-routes";
 /**
  * _authenticated layout route — protects ALL /admin/* pages.
@@ -117,7 +118,9 @@ function AuthenticatedLayout() {
   return (
     <AdminRealtimeProvider key={user.id} userId={user.id}>
       <NotificationProvider userId={user.id}>
-        <Outlet />
+        <AdminPwaProvider userId={user.id}>
+          <Outlet />
+        </AdminPwaProvider>
       </NotificationProvider>
     </AdminRealtimeProvider>
   );

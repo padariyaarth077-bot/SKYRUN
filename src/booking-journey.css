@@ -551,6 +551,26 @@
 .journey-coupon p[data-result="invalid"] {
   color: #872c23;
 }
+.journey-coupon > .journey-offer-email {
+  display: grid;
+  justify-items: start;
+  margin-top: 0.72rem;
+  padding-top: 0.62rem;
+  border-top: 1px solid var(--journey-border);
+}
+.journey-offer-email label {
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.journey-offer-email > div {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+  width: 100%;
+}
+.journey-remove-offer {
+  margin-top: 0.45rem;
+}
 .journey-quote {
   display: grid;
   gap: 0.32rem;
