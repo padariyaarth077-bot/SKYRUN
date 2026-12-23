@@ -8,8 +8,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, Loader2, MailCheck } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { ADMIN_LOGIN_PATH, AUTH_CALLBACK_PATH } from "@/lib/admin-routes";
+import { requestAdminPasswordReset } from "@/lib/admin-recovery.functions";
+import { ADMIN_LOGIN_PATH } from "@/lib/admin-routes";
 
 export const Route = createFileRoute("/j1s30MRp_geRZtdPP860Rw/forgot-password")({
   // Must be client-side only so window.location.origin is available when
@@ -54,29 +54,7 @@ function ForgotPasswordPage() {
     setServerError("");
 
     try {
-      // redirectTo must be an exact URL listed in your Supabase project's
-      // Authentication → URL Configuration → Redirect URLs allowlist.
-      // We build it from window.location.origin so it automatically uses the
-      // correct host in both development (http://localhost:8080) and production.
-      // This route has ssr: false, so window is always defined here.
-      const redirectTo = `${window.location.origin}${AUTH_CALLBACK_PATH}`;
-
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo,
-      });
-
-      if (error) {
-        // Rate-limit is the only safe error to surface specifically.
-        if (error.message.toLowerCase().includes("rate limit")) {
-          setServerError("Too many requests. Please wait a few minutes and try again.");
-          setStage("error");
-          return;
-        }
-        // For all other errors we still show the neutral confirmation to
-        // prevent enumeration — but log for debugging.
-        console.error("[forgot-password] Recovery request failed");
-      }
-
+      await requestAdminPasswordReset({ data: email.trim().toLowerCase() });
       // Always show the neutral confirmation regardless of whether the address exists.
       setStage("sent");
     } catch {

@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { routeTree } from "@/routeTree.gen";
-import { ADMIN_LOGIN_PATH, ADMIN_DASH_PATH, AUTH_CALLBACK_PATH } from "@/lib/admin-routes";
+import { ADMIN_LOGIN_PATH, ADMIN_DASH_PATH, AUTH_CALLBACK_PATH, AUTH_CALLBACK_ROUTE, adminHref } from "@/lib/admin-routes";
 
 // ── Supabase mock — must use vi.hoisted so factories can reference the mocks
 // before vitest hoists the vi.mock() call to the top of the file. ─────────────
@@ -124,8 +124,11 @@ describe("Admin route constants", () => {
     expect(ADMIN_DASH_PATH).toMatch(/^\//);
   });
 
-  it("AUTH_CALLBACK_PATH is ADMIN_DASH_PATH + /auth/callback", () => {
-    expect(AUTH_CALLBACK_PATH).toBe(`${ADMIN_DASH_PATH}/auth/callback`);
+  it("uses the production callback when the admin prefix is empty", () => {
+    expect(AUTH_CALLBACK_PATH).toBe(adminHref(AUTH_CALLBACK_ROUTE));
+    expect(AUTH_CALLBACK_PATH).toBe(
+      ADMIN_DASH_PATH === "/admin" ? AUTH_CALLBACK_ROUTE : `${ADMIN_DASH_PATH}/auth/callback`,
+    );
   });
 
   it("AUTH_CALLBACK_PATH does not contain wildcards", () => {

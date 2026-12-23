@@ -625,6 +625,8 @@ export type Database = {
       };
       phase9_management_access: { Args: Record<PropertyKey, never>; Returns: boolean };
       phase9_budget: { Args: { _subject: string; _scope: string }; Returns: boolean };
+      admin_recovery_recipient: { Args: { _email: string }; Returns: boolean };
+      is_staff: { Args: { _user_id?: string }; Returns: boolean };
       phase8_snapshot: { Args: { _include_sound_tone?: boolean }; Returns: Json };
       phase10d_notification_unread: { Args: { _id: string }; Returns: undefined };
       phase10f_device: {

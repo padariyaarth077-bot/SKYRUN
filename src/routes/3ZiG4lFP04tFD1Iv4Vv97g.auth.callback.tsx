@@ -99,6 +99,8 @@ function ResetPasswordPage() {
 
   // ── Wait for the SDK's PASSWORD_RECOVERY event ───────────────────────────
   useEffect(() => {
+    let mounted = true;
+    let checkingRecovery = false;
     // Fast-fail: if the URL has neither a hash nor a ?code param, this is a
     // direct navigation — show the invalid state immediately without waiting.
     const hash = window.location.hash;
@@ -132,19 +134,35 @@ function ResetPasswordPage() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" && session) {
-        // ✅ This is the event we need. Clear all timers and show the form.
+      if (event === "PASSWORD_RECOVERY" && session && !checkingRecovery) {
+        checkingRecovery = true;
         clearTimeout(overallTimeout);
         if (signedInGraceTimer.current) {
           clearTimeout(signedInGraceTimer.current);
           signedInGraceTimer.current = null;
         }
-        hasRecoverySession.current = true;
-        // Remove the token from the URL bar now that the session is established.
         window.history.replaceState({}, "", window.location.pathname);
-        setStage("form");
-        setTimeout(() => pwRef.current?.focus(), 100);
-      } else if (event === "SIGNED_IN" && !hasRecoverySession.current) {
+        // Perform the staff lookup after the SDK releases its auth event lock.
+        setTimeout(async () => {
+          if (!mounted) return;
+          try {
+            const { data: allowed, error } = await supabase.rpc("is_staff")
+              .setHeader("Authorization", `Bearer ${session.access_token}`);
+            if (!mounted) return;
+            if (!error && allowed === true) {
+              hasRecoverySession.current = true;
+              setStage("form");
+              setTimeout(() => pwRef.current?.focus(), 100);
+              return;
+            }
+          } catch {
+            if (!mounted) return;
+          }
+          setTokenError("This link does not grant access to SkyRun admin password recovery.");
+          setStage("invalid");
+          await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+        }, 0);
+      } else if (event === "SIGNED_IN" && !hasRecoverySession.current && !checkingRecovery) {
         // Supabase fires SIGNED_IN before PASSWORD_RECOVERY for a recovery
         // link. We give it a brief grace window to see if PASSWORD_RECOVERY
         // follows. If it doesn't, this must be a regular session restoration
@@ -161,7 +179,7 @@ function ResetPasswordPage() {
       } else if (event === "SIGNED_OUT") {
         // A sign-out that arrives while we're still loading means the recovery
         // session was already consumed or a previous session was cleared.
-        if (!hasRecoverySession.current) {
+        if (!hasRecoverySession.current && !checkingRecovery) {
           clearTimeout(overallTimeout);
           setTokenError(
             "This reset link has expired or has already been used. Please request a new one.",
@@ -172,6 +190,8 @@ function ResetPasswordPage() {
     });
 
     return () => {
+      mounted = false;
+      hasRecoverySession.current = false;
       clearTimeout(overallTimeout);
       if (signedInGraceTimer.current) clearTimeout(signedInGraceTimer.current);
       subscription.unsubscribe();
